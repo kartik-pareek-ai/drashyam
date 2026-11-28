@@ -143,6 +143,22 @@ impl PlayHeaders {
     }
 }
 
+/// Detect a local torrent→HTTP bridge on PATH. `peerflix` is preferred — it
+/// serves a magnet over local HTTP for browser/player playback.
+pub async fn torrent_bridge() -> Option<&'static str> {
+    for (names, label) in [
+        (&["peerflix", "peerflix.exe"][..], "peerflix"),
+        (&["webtorrent", "webtorrent.exe"][..], "webtorrent"),
+    ] {
+        for name in names {
+            if which(name).await {
+                return Some(label);
+            }
+        }
+    }
+    None
+}
+
 /// Launch options for a playback attempt.
 pub struct PlayRequest {
     pub stream: StreamCandidate,

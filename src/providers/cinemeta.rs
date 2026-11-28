@@ -2,7 +2,7 @@
 //! season/episode listing, and IMDb ID resolution.
 //!
 //! API shape (public, no auth):
-//!   GET {base}/catalog/{type}/search={query}.json
+//!   GET {base}/catalog/{type}/top/search={query}.json
 //!   GET {base}/catalog/{type}/{id}.json
 //!   GET {base}/meta/{type}/{id}.json
 //! where type is movie|series.
@@ -38,7 +38,7 @@ impl Cinemeta {
     /// Search catalog. Returns up to `limit` metas.
     pub async fn search(&self, kind: &str, query: &str, limit: usize) -> Result<Vec<Meta>> {
         let q = urlencoding(query);
-        let path = format!("/catalog/{}/search={}.json", kind, q);
+        let path = format!("/catalog/{}/top/search={}.json", kind, q);
         let v = self.get_json(&path).await?;
         let mut out = Vec::new();
         if let Some(metas) = v.pointer("/metas") {
@@ -137,6 +137,9 @@ fn parse_meta(v: &Value) -> Option<Meta> {
         description: v.get("description").and_then(|x| x.as_str()).map(String::from),
         year: v.get("year").and_then(|x| x.as_str()).map(String::from),
         imdb_id: v.get("imdb_id").and_then(|x| x.as_str()).map(String::from),
+        moviedb_id: v
+            .get("moviedb_id")
+            .and_then(|x| x.as_u64().or_else(|| x.as_f64().map(|f| f as u64))),
         release_info: v.get("release_info").and_then(|x| x.as_str()).map(String::from),
         genres: v
             .get("genres")

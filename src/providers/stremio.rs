@@ -41,7 +41,13 @@ impl StremioClient {
     /// Query a single addon for streams. Never fails hard — returns empty vec
     /// on network/protocol errors so racing stays resilient.
     pub async fn query_addon(&self, addon_base: &str, q: &StreamQuery) -> Vec<StreamCandidate> {
+        // Accept both addon roots ("https://x.fun") and full manifest URLs
+        // ("https://x.fun/manifest.json") from providers.json / user config.
         let base = addon_base.trim_end_matches('/');
+        let base = base
+            .strip_suffix("/manifest.json")
+            .unwrap_or(base)
+            .trim_end_matches('/');
         let manifest_ok = self
             .client
             .get(format!("{}/manifest.json", base))

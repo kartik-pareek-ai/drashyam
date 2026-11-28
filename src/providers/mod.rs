@@ -56,6 +56,8 @@ pub async fn race_streams(
     let scrape_q = native_scraper::ScrapeQuery {
         query: meta.name.clone(),
         imdb: meta.imdb_id.clone().or(Some(meta.id.clone())),
+        tmdb: meta.moviedb_id.map(|t| t.to_string()),
+        year: meta.year.clone(),
         kind: query.kind.clone(),
         id: meta.id.clone(),
         season,

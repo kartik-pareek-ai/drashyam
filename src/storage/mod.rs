@@ -111,7 +111,13 @@ pub fn cache_providers(cfg: &ProvidersConfig) -> Result<()> {
 }
 
 pub fn load_cached_providers() -> Option<ProvidersConfig> {
-    read_json(&providers_cache_path().unwrap_or_default()).ok()
+    // read_json yields T::default() for missing files — a missing cache must
+    // NOT shadow the embedded defaults, so check existence first.
+    let path = providers_cache_path().ok()?;
+    if !path.exists() {
+        return None;
+    }
+    read_json(&path).ok()
 }
 
 /// Timestamp of last successful remote sync (unix secs).

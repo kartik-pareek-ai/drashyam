@@ -1,4 +1,5 @@
 /target
+/.probe
 **/*.rs.bk
 Cargo.lock.bak
 *.part

@@ -266,11 +266,20 @@ fn stream_picker(f: &mut Frame, app: &App, area: Rect) {
         .enumerate()
         .map(|(i, s)| {
             let marker = if i == app.stream_selected { "> " } else { "  " };
-            let q = s.quality.clone().unwrap_or_else(|| "?".into());
-            ListItem::new(format!(
-                "{}{} | {} | {}",
-                marker, s.title, q, s.provider
-            ))
+            let q = s
+                .quality
+                .clone()
+                .or_else(|| s.guessed_quality())
+                .unwrap_or_else(|| "?".into());
+            let (tag, color) = if s.is_direct_http() {
+                ("[HTTP]", Color::Green)
+            } else {
+                ("[MAGNET]", Color::Yellow)
+            };
+            ListItem::new(Line::from(vec![
+                Span::styled(format!("{}{} ", marker, tag), Style::default().fg(color)),
+                Span::raw(format!("{} | {} | {}", s.title, q, s.provider)),
+            ]))
         })
         .collect();
     let mut state = ListState::default();

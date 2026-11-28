@@ -2,7 +2,7 @@
 # drashyam one-line installer for Linux / macOS / Termux
 set -euo pipefail
 
-REPO="${DRASHYAM_REPO:-drashyam/drashyam}"
+REPO="${DRASHYAM_REPO:-kartikkparik/drashyam}"
 INSTALL_DIR="${DRASHYAM_INSTALL_DIR:-$HOME/.local/bin}"
 
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"

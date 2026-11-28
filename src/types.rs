@@ -46,6 +46,8 @@ pub struct Meta {
     #[serde(default)]
     pub imdb_id: Option<String>,
     #[serde(default)]
+    pub moviedb_id: Option<u64>,
+    #[serde(default)]
     pub release_info: Option<String>,
     #[serde(default)]
     pub genres: Vec<String>,
@@ -115,6 +117,38 @@ pub struct ScraperRule {
     /// Minimum confidence: only emit streams matching quality_keywords if present.
     #[serde(default)]
     pub quality_keywords: Vec<String>,
+    /// Restrict this rule to media kinds ("movie" / "series"). Empty = all.
+    #[serde(default)]
+    pub media_types: Vec<String>,
+    /// Optional regex (placeholders rendered) that each extracted URL must
+    /// match to be emitted — e.g. episode filters for series scrapers.
+    #[serde(default)]
+    pub url_must_match: Option<String>,
+}
+
+impl StreamCandidate {
+    /// Direct-playable HTTP(S) stream (m3u8/mp4/...) vs a torrent magnet.
+    pub fn is_direct_http(&self) -> bool {
+        let u = self.url.trim_start();
+        (u.starts_with("http://") || u.starts_with("https://")) && !u.starts_with("magnet:")
+    }
+
+    /// Best-effort quality guess from the URL/title ("2160p", "1080p", "4K"...).
+    pub fn guessed_quality(&self) -> Option<String> {
+        let hay = format!("{} {}", self.url, self.title).to_lowercase();
+        for q in ["2160p", "1080p", "720p", "480p", "360p"] {
+            if hay.contains(q) {
+                return Some(q.to_string());
+            }
+        }
+        if hay.contains("4k") {
+            return Some("4K".into());
+        }
+        if hay.contains("8k") {
+            return Some("8K".into());
+        }
+        None
+    }
 }
 
 fn default_true() -> bool { true }
@@ -193,12 +227,12 @@ impl Default for UpdateConfig {
 }
 
 fn default_remote_url() -> String {
-    "https://raw.githubusercontent.com/drashyam/drashyam/main/providers.json".into()
+    "https://raw.githubusercontent.com/kartikkparik/drashyam/main/providers.json".into()
 }
 fn default_ttl() -> u64 { 21600 }
 fn default_min_interval() -> u64 { 300 }
 fn default_cinemeta() -> String { "https://v3-cinemeta.strem.io".into() }
-fn default_repo() -> String { "drashyam/drashyam".into() }
+fn default_repo() -> String { "kartikkparik/drashyam".into() }
 fn default_players() -> Vec<String> { vec!["mpv".into(), "vlc".into(), "iina".into()] }
 
 impl Default for ProvidersConfig {

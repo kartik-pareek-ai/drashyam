@@ -1,9 +1,9 @@
 # drashyam one-line installer for Windows (PowerShell)
-# Usage:  irm https://raw.githubusercontent.com/drashyam/drashyam/main/install.ps1 | iex
+# Usage:  irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | iex
 
 $ErrorActionPreference = 'Stop'
 
-$Repo   = if ($env:DRASHYAM_REPO) { $env:DRASHYAM_REPO } else { 'drashyam/drashyam' }
+$Repo   = if ($env:DRASHYAM_REPO) { $env:DRASHYAM_REPO } else { 'kartikkparik/drashyam' }
 $Dir    = if ($env:DRASHYAM_INSTALL_DIR) { $env:DRASHYAM_INSTALL_DIR } else { "$env:LOCALAPPDATA\Programs\drashyam" }
 $Arch   = if ([Environment]::Is64BitOperatingSystem) { 'x86_64' } else { 'x86' }
 $Asset  = "drashyam-windows-${Arch}.zip"

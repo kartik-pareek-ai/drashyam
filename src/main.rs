@@ -39,6 +39,9 @@ struct Cli {
     /// Run live integration checks (Cinemeta, subtitles, player commands) and exit.
     #[arg(long)]
     selftest: bool,
+    /// Headless TUI smoke test: render every screen + drive key handlers.
+    #[arg(long)]
+    uitest: bool,
 }
 
 #[tokio::main]
@@ -52,6 +55,10 @@ async fn main() -> Result<()> {
 
     if cli.selftest {
         return selftest().await;
+    }
+
+    if cli.uitest {
+        return uitest().await;
     }
 
     // Panic hook: restore terminal before printing the panic.
@@ -97,7 +104,7 @@ async fn selftest() -> Result<()> {
     let ctx = providers::ProviderContext::new(client.clone(), &cfg);
 
     // --- 1. Cinemeta: resolve a real title -------------------------------
-    println!("[1/3] Cinemeta: searching 'inception' ...");
+    println!("[1/4] Cinemeta: searching 'inception' ...");
     let metas = providers::search(&ctx, "inception").await.unwrap_or_default();
     println!("      {} results", metas.len());
     for m in metas.iter().take(5) {
@@ -112,7 +119,7 @@ async fn selftest() -> Result<()> {
     assert!(!meta.name.is_empty(), "cinemeta returned empty meta");
 
     // --- 2. Subtitles: search + download a real .srt ---------------------
-    println!("\n[2/3] Subtitles: searching opensubtitles-v3 for tt1375666 ...");
+    println!("\n[2/4] Subtitles: searching opensubtitles-v3 for tt1375666 ...");
     let resolver = subtitles::SubtitleResolver::new(client.clone());
     let tracks = resolver
         .search(&cfg.subtitle_providers, &meta, None, None)
@@ -130,8 +137,42 @@ async fn selftest() -> Result<()> {
         println!("      WARN: no subtitle tracks returned");
     }
 
-    // --- 3. Player launcher: print generated CLI commands -----------------
-    println!("\n[3/3] Player commands (dry-run, not spawned):");
+    // --- 3. Native scrapers: at least one direct http(s) stream -----------
+    println!("\n[3/4] Native scrapers: resolving direct streams for {} ...", meta.name);
+    let scrape_q = providers::native_scraper::ScrapeQuery {
+        query: meta.name.clone(),
+        imdb: meta.imdb_id.clone(),
+        tmdb: meta.moviedb_id.map(|t| t.to_string()),
+        year: meta.year.clone(),
+        kind: "movie".into(),
+        id: meta.id.clone(),
+        season: None,
+        episode: None,
+    };
+    let mut direct_http = 0usize;
+    let mut magnets = 0usize;
+    for rule in cfg.scrapers.iter().filter(|r| r.enabled) {
+        let found = ctx.scraper.run(rule, &scrape_q).await;
+        let http = found.iter().filter(|s| s.is_direct_http()).count();
+        let mag = found.iter().filter(|s| s.url.starts_with("magnet:")).count();
+        direct_http += http;
+        magnets += mag;
+        println!(
+            "      {:<16} {:>3} streams ({} direct http, {} magnet)",
+            rule.name, found.len(), http, mag
+        );
+        for s in found.iter().take(2) {
+            println!("        - {}", s.url);
+        }
+    }
+    assert!(
+        direct_http > 0,
+        "no direct http(s) streams resolved by native scrapers"
+    );
+    println!("      OK: {} direct http stream(s) ({} magnet skipped)", direct_http, magnets);
+
+    // --- 4. Player launcher: print generated CLI commands -----------------
+    println!("\n[4/4] Player commands (dry-run, not spawned):");
     let stream = types::StreamCandidate {
         url: "https://example.com/master.m3u8".into(),
         title: "Inception — 1080p".into(),
@@ -167,6 +208,189 @@ async fn selftest() -> Result<()> {
     }
 
     println!("\n== selftest complete ==");
+    Ok(())
+}
+
+/// Headless TUI smoke test: renders every screen to a TestBackend and drives
+/// the real key handlers end-to-end (search → details → stream pick →
+/// subtitle pick → player select), including the magnet guardrail.
+async fn uitest() -> Result<()> {
+    println!("== drashyam uitest (headless) ==\n");
+    let mut app = App::new().await?;
+    app.app_cfg.check_updates = false;
+    app.image_picker = None;
+    let backend = ratatui::backend::TestBackend::new(120, 40);
+    let mut term = Terminal::new(backend)?;
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+    fn ch(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
+    }
+
+    // --- Render every screen with populated sample data ------------------
+    let meta = app
+        .results
+        .first()
+        .cloned()
+        .unwrap_or_else(|| Meta {
+            kind: "movie".into(),
+            id: "tt1375666".into(),
+            name: "Inception".into(),
+            poster: None,
+            background: None,
+            description: Some("test".into()),
+            year: Some("2010".into()),
+            imdb_id: Some("tt1375666".into()),
+            moviedb_id: Some(27205),
+            release_info: None,
+            genres: vec![],
+            episodes: vec![],
+        });
+    app.results = vec![meta.clone()];
+    app.current_meta = Some(meta.clone());
+    app.streams = vec![
+        types::StreamCandidate {
+            url: "https://example.com/master.m3u8".into(),
+            title: "Vidzee EN · hscow".into(),
+            quality: Some("720p".into()),
+            provider: "native:Vidzee EN".into(),
+            headers: Default::default(),
+            seeders: None,
+            size_bytes: None,
+            subtitles: vec![],
+        },
+        types::StreamCandidate {
+            url: "magnet:?xt=urn:btih:abc123&dn=Test".into(),
+            title: "Torrentio · 4K HDR".into(),
+            quality: Some("2160p".into()),
+            provider: "stremio:torrentio".into(),
+            headers: Default::default(),
+            seeders: Some(50),
+            size_bytes: None,
+            subtitles: vec![],
+        },
+    ];
+    app.stream_status = "2 streams found".into();
+    app.subtitle_tracks = vec![types::SubtitleTrack {
+        id: "1".into(),
+        lang: "en".into(),
+        release: "Test Release".into(),
+        file_name: "test.srt".into(),
+        download_url: "https://example.com/test.srt".into(),
+        source: "test".into(),
+    }];
+    app.players = vec![player::DetectedPlayer {
+        kind: player::PlayerKind::Mpv,
+        path: std::path::PathBuf::from("mpv"),
+    }];
+    app.favorites = vec![types::HistoryEntry {
+        id: meta.id.clone(),
+        kind: meta.kind.clone(),
+        name: meta.name.clone(),
+        poster: None,
+        position_secs: 0.0,
+        duration_secs: None,
+        updated_at: 0,
+        season: None,
+        episode: None,
+    }];
+    println!(
+        "  cfg: {} addons, {} scrapers, {} subtitle providers",
+        app.providers_cfg.stremio_addons.len(),
+        app.providers_cfg.scrapers.len(),
+        app.providers_cfg.subtitle_providers.len()
+    );
+    app.history = app.favorites.clone();
+
+    for screen in [
+        Screen::Home,
+        Screen::Search,
+        Screen::Favorites,
+        Screen::Details,
+        Screen::StreamPicker,
+        Screen::SubtitlePicker,
+        Screen::PlayerSelect,
+        Screen::Downloads,
+        Screen::Settings,
+    ] {
+        app.screen = screen;
+        term.draw(|f| ui::render(f, &mut app))?;
+        println!("  rendered {:?}", screen);
+    }
+
+    // --- Drive real key handlers ----------------------------------------
+    // Home → Search → type query → search → open details → stream race.
+    app.screen = Screen::Home;
+    app.home_selected = 0;
+    handle_key(&mut app, key(KeyCode::Enter)).await;
+    assert_eq!(app.screen, Screen::Search, "home enter should open search");
+    for c in "inception".chars() {
+        handle_key(&mut app, ch(c)).await;
+    }
+    handle_key(&mut app, key(KeyCode::Enter)).await;
+    assert!(app.searching || !app.results.is_empty(), "search should start");
+    tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+    app.poll_messages();
+    assert!(!app.results.is_empty(), "live search returned no results");
+    println!("  search: {} results", app.results.len());
+
+    handle_key(&mut app, key(KeyCode::Enter)).await; // open first result
+    tokio::time::sleep(std::time::Duration::from_secs(6)).await;
+    app.poll_messages();
+    assert!(app.current_meta.is_some(), "meta did not resolve");
+    assert_eq!(app.screen, Screen::Details);
+    println!("  details: {}", app.current_meta.as_ref().unwrap().name);
+
+    handle_key(&mut app, key(KeyCode::Enter)).await; // start stream race
+    assert_eq!(app.screen, Screen::StreamPicker);
+    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+    app.poll_messages();
+    term.draw(|f| ui::render(f, &mut app))?;
+    println!(
+        "  streams: {} found (racing={}, status={:?}, meta_tmdb={:?})",
+        app.streams.len(),
+        app.racing,
+        app.stream_status,
+        app.current_meta.as_ref().and_then(|m| m.moviedb_id)
+    );
+
+    // Magnet guardrail: select the magnet stream, Enter must NOT proceed.
+    if let Some(mi) = app.streams.iter().position(|s| !s.is_direct_http()) {
+        app.stream_selected = mi;
+        app.screen = Screen::StreamPicker;
+        handle_key(&mut app, key(KeyCode::Enter)).await;
+        assert_eq!(app.screen, Screen::StreamPicker, "magnet must be blocked");
+        assert!(app.status_msg.contains("magnet") || app.status_msg.contains("bridge"),
+            "expected bridge message, got: {}", app.status_msg);
+        println!("  magnet guardrail: {}", app.status_msg);
+    } else {
+        println!("  WARN: no magnet stream to test guardrail");
+    }
+
+    // Direct http stream → subtitle picker.
+    if let Some(di) = app.streams.iter().position(|s| s.is_direct_http()) {
+        app.stream_selected = di;
+        app.screen = Screen::StreamPicker;
+        handle_key(&mut app, key(KeyCode::Enter)).await;
+        assert_eq!(app.screen, Screen::SubtitlePicker, "http stream should open subtitles");
+        println!("  subtitle picker opened");
+
+        // Skip subtitles → player select → launch attempt (mpv missing → graceful error).
+        handle_key(&mut app, ch('n')).await;
+        assert_eq!(app.screen, Screen::PlayerSelect);
+        handle_key(&mut app, key(KeyCode::Enter)).await;
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        app.poll_messages();
+        println!("  player launch attempted: {}", app.status_msg);
+    } else {
+        println!("  WARN: no direct http stream found");
+    }
+
+    // Final render of whatever screen we're on.
+    term.draw(|f| ui::render(f, &mut app))?;
+    println!("\n== uitest PASSED ==");
     Ok(())
 }
 
@@ -469,6 +693,10 @@ async fn stream_keys(app: &mut App, key: KeyEvent) {
         }
         KeyCode::Enter => {
             if let Some(stream) = app.streams.get(app.stream_selected).cloned() {
+                if !stream.is_direct_http() {
+                    handle_indirect_stream(app, stream).await;
+                    return;
+                }
                 // Go to subtitle picker.
                 app.pending_subtitle = None;
                 app.screen = Screen::SubtitlePicker;
@@ -478,6 +706,45 @@ async fn stream_keys(app: &mut App, key: KeyEvent) {
             }
         }
         _ => {}
+    }
+}
+
+/// Guardrail for non-HTTP streams (magnet:, etc.). VLC/mpv cannot play
+/// magnets directly — route through a local torrent bridge when present,
+/// otherwise explain the options instead of launching an unplayable URI.
+async fn handle_indirect_stream(app: &mut App, stream: crate::types::StreamCandidate) {
+    if stream.url.starts_with("magnet:") {
+        match player::torrent_bridge().await {
+            Some("peerflix") => {
+                let magnet = stream.url.clone();
+                let spawned = tokio::process::Command::new("peerflix")
+                    .arg(&magnet)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+                match spawned {
+                    Ok(child) => {
+                        drop(child); // detached
+                        app.status_msg =
+                            "peerflix serving torrent — open http://localhost:6874 in your browser"
+                                .into();
+                    }
+                    Err(e) => app.status_msg = format!("peerflix launch failed: {e}"),
+                }
+            }
+            Some(_) => {
+                app.status_msg = "torrent bridge found but unsupported — use peerflix for magnet playback"
+                    .into();
+            }
+            None => {
+                app.status_msg = "magnet: link needs a torrent bridge — install peerflix \
+                    (`npm i -g peerflix`) or add a Debrid-configured Stremio addon for direct streams"
+                    .into();
+            }
+        }
+    } else {
+        app.status_msg = format!("unsupported stream URL: {}", stream.url);
     }
 }
 

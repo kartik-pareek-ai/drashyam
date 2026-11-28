@@ -39,18 +39,18 @@ Windows, macOS, Linux, and Android/Termux.
 
 **Linux / macOS / Termux:**
 ```sh
-curl -fsSL https://raw.githubusercontent.com/drashyam/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/drashyam/drashyam/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | iex
 ```
 
 ### From source
 
 ```sh
-git clone https://github.com/drashyam/drashyam
+git clone https://github.com/kartikkparik/drashyam
 cd drashyam
 cargo build --release
 ./target/release/drashyam
@@ -115,9 +115,18 @@ The remote `providers.json` schema supports:
 
 - `stremio_addons` — community addon manifest URLs.
 - `scrapers[]` — declarative rules: `url_template` (with `{query}` `{imdb}`
-  `{type}` `{id}` `{season}` `{episode}` placeholders), `method`, `headers`,
-  `stream_patterns` (regex), `json_paths`, `stream_headers`, `timeout_secs`,
-  `quality_keywords`.
+  `{tmdb}` `{year}` `{type}` `{id}` `{season}` `{episode}` placeholders),
+  `method`, `headers`, `stream_patterns` (regex), `json_paths`,
+  `stream_headers`, `timeout_secs`, `quality_keywords`, `media_types`
+  (`["movie"]`/`["series"]` restriction), and `url_must_match` (regex each
+  extracted URL must match — e.g. episode filters). Relative URLs extracted
+  from directory-listing pages are resolved against the request URL.
+
+Out of the box, `providers.json` ships working keyless direct-HTTP scrapers
+(**Vidzee**, **VidPrime**) that resolve `.m3u8` streams by TMDB ID, plus the
+Torrentio Stremio addon for torrent/debrid users. Streams are tagged
+`[HTTP]`/`[MAGNET]` in the picker; `magnet:` links are blocked with a
+helpful message unless a torrent bridge (`peerflix`) is installed.
 
 Scrapers are intentionally generic: they extract direct `.m3u8`/`.mp4` URLs
 and attach configured headers. Point them at sources you have the right to use.

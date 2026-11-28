@@ -290,6 +290,14 @@ impl App {
     fn handle_stream_event(&mut self, ev: StreamEvent) {
         match ev {
             StreamEvent::Found(c) => {
+                // Dedupe by URL and cap the list — addons like Torrentio can
+                // return hundreds of magnet entries.
+                if self.streams.iter().any(|s| s.url == c.url) {
+                    return;
+                }
+                if self.streams.len() >= 200 {
+                    return;
+                }
                 self.streams.push(c);
                 self.racing = true;
             }
