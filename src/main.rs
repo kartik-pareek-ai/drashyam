@@ -76,6 +76,11 @@ async fn main() -> Result<()> {
     let mut terminal = Terminal::new(backend)?;
 
     let mut app = App::new().await?;
+    // Fold mpv tracker state files (written during previous playback) back
+    // into watch history so resume positions are up to date.
+    if player::tracker::reconcile_history(&mut app.history) {
+        let _ = storage::save_history(&app.history);
+    }
     // One-time terminal graphics capability probe for poster rendering.
     app.image_picker = Some(ui::art::make_picker());
     if cli.no_update_check {
@@ -195,6 +200,11 @@ async fn selftest() -> Result<()> {
         title: "Inception (2010)".into(),
         subtitle_path: Some(std::path::PathBuf::from("C:/temp/drashyam-selftest.srt")),
         start_at_secs: Some(7542.0),
+        tracker: Some(player::TrackerParams {
+            subject_id: "tt1375666".into(),
+            season: 0,
+            episode: 0,
+        }),
     };
     for kind in [player::PlayerKind::Mpv, player::PlayerKind::Vlc, player::PlayerKind::Iina] {
         let p = player::DetectedPlayer { kind, path: std::path::PathBuf::from(kind.name()) };
@@ -823,17 +833,60 @@ async fn launch_player(app: &mut App, player: player::DetectedPlayer) {
             return;
         }
     };
-    let title = app
-        .current_meta
+    let url = stream.url.trim_start();
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        app.status_msg = format!("unsupported stream URL: {}", stream.url);
+        return;
+    }
+    let meta = app.current_meta.clone();
+    let title = meta
         .as_ref()
         .map(|m| m.name.clone())
         .unwrap_or_else(|| "drashyam".into());
+
+    // Resume: use the last tracked position for this title/episode.
+    let season = app.current_season.unwrap_or(0);
+    let episode = app.current_episode.unwrap_or(0);
+    let subject_id = meta
+        .as_ref()
+        .and_then(|m| m.imdb_id.clone().or(Some(m.id.clone())));
+    let start_at = subject_id
+        .as_deref()
+        .and_then(|id| {
+            app.history.iter().find(|h| {
+                h.id == id
+                    && h.season.unwrap_or(0) == season
+                    && h.episode.unwrap_or(0) == episode
+            })
+        })
+        .and_then(|h| {
+            let pos = h.position_secs;
+            let done = h.duration_secs.map(|d| pos >= d * 0.9).unwrap_or(false);
+            (pos > 30.0 && !done).then_some(pos)
+        });
+
+    let tracker = subject_id.map(|id| player::TrackerParams {
+        subject_id: id,
+        season,
+        episode,
+    });
+    // Seed the state file so the Lua tracker can recover title/progress.
+    if let Some(t) = &tracker {
+        let _ = player::tracker::seed_state(
+            &t.subject_id,
+            t.season,
+            t.episode,
+            &title,
+            start_at.unwrap_or(0.0) as u64,
+        );
+    }
 
     let req = player::PlayRequest {
         stream,
         title,
         subtitle_path: app.pending_subtitle.take(),
-        start_at_secs: None,
+        start_at_secs: start_at,
+        tracker,
     };
     match player::play(&player, &req).await {
         Ok(()) => {

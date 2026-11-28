@@ -8,8 +8,10 @@ use crate::storage::AppConfig;
 use crate::types::StreamCandidate;
 use anyhow::{Context, Result};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tokio::process::Command;
+
+pub mod tracker;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerKind {
@@ -66,6 +68,16 @@ pub async fn detect_players(cfg: &AppConfig) -> Vec<DetectedPlayer> {
                 break;
             }
         }
+        // PATH lookup missed — probe well-known install locations (VLC is
+        // rarely on PATH on Windows; mpv/IINA live inside .app bundles).
+        if !found.iter().any(|p| p.kind == kind) {
+            for path in well_known_paths(kind) {
+                if path.is_file() {
+                    found.push(DetectedPlayer { kind, path });
+                    break;
+                }
+            }
+        }
     }
     // macOS IINA fallback: check /Applications.
     #[cfg(target_os = "macos")]
@@ -78,6 +90,53 @@ pub async fn detect_players(cfg: &AppConfig) -> Vec<DetectedPlayer> {
         }
     }
     found
+}
+
+/// Well-known install paths per platform for players that aren't on PATH.
+fn well_known_paths(kind: PlayerKind) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    match kind {
+        PlayerKind::Vlc => {
+            if cfg!(windows) {
+                for var in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
+                    if let Ok(base) = std::env::var(var) {
+                        out.push(Path::new(&base).join("VideoLAN\\VLC\\vlc.exe"));
+                    }
+                }
+            } else if cfg!(target_os = "macos") {
+                out.push(PathBuf::from("/Applications/VLC.app/Contents/MacOS/VLC"));
+            } else {
+                out.push(PathBuf::from("/usr/bin/vlc"));
+                out.push(PathBuf::from("/usr/local/bin/vlc"));
+                out.push(PathBuf::from("/snap/bin/vlc"));
+            }
+        }
+        PlayerKind::Mpv => {
+            if cfg!(windows) {
+                for var in ["ProgramFiles", "LOCALAPPDATA"] {
+                    if let Ok(base) = std::env::var(var) {
+                        out.push(Path::new(&base).join("mpv\\mpv.exe"));
+                    }
+                }
+                out.push(PathBuf::from("C:\\mpv\\mpv.exe"));
+            } else if cfg!(target_os = "macos") {
+                out.push(PathBuf::from("/Applications/mpv.app/Contents/MacOS/mpv"));
+                out.push(PathBuf::from("/opt/homebrew/bin/mpv"));
+            } else {
+                out.push(PathBuf::from("/usr/bin/mpv"));
+                out.push(PathBuf::from("/usr/local/bin/mpv"));
+                out.push(PathBuf::from(
+                    "/home/user/.local/share/flatpak/exports/bin/io.mpv.Mpv",
+                ));
+            }
+        }
+        PlayerKind::Iina => {
+            if cfg!(target_os = "macos") {
+                out.push(PathBuf::from("/Applications/IINA.app/Contents/MacOS/iina-cli"));
+            }
+        }
+    }
+    out
 }
 
 async fn which(name: &str) -> bool {
@@ -165,6 +224,16 @@ pub struct PlayRequest {
     pub title: String,
     pub subtitle_path: Option<PathBuf>,
     pub start_at_secs: Option<f64>,
+    /// mpv Lua tracker params — enables watch-position reporting for resume.
+    pub tracker: Option<TrackerParams>,
+}
+
+/// Identity used for the playback state file (subject = IMDb id).
+#[derive(Debug, Clone)]
+pub struct TrackerParams {
+    pub subject_id: String,
+    pub season: u32,
+    pub episode: u32,
 }
 
 /// Build the exact player command (program + args) for a playback request.
@@ -187,8 +256,14 @@ pub fn build_command(player: &DetectedPlayer, req: &PlayRequest) -> Command {
                 cmd.arg(format!("--sub-file={}", sub.display()));
             }
             cmd.arg(format!("--force-media-title={}", req.title));
+            // Stream resilience: reconnect on flaky CDNs, don't linger idle.
+            cmd.arg("--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5");
+            cmd.arg("--idle=no").arg("--keep-open=no");
             if let Some(t) = req.start_at_secs {
                 cmd.arg(format!("--start={:.0}", t));
+            }
+            if let Some(tr) = &req.tracker {
+                add_tracker_args(&mut cmd, "", tr);
             }
             cmd.arg(&req.stream.url);
         }
@@ -214,11 +289,30 @@ pub fn build_command(player: &DetectedPlayer, req: &PlayRequest) -> Command {
             if let Some(t) = req.start_at_secs {
                 cmd.arg(format!("--mpv-start={:.0}", t));
             }
+            if let Some(tr) = &req.tracker {
+                add_tracker_args(&mut cmd, "--mpv-", tr);
+            }
             cmd.arg(&req.stream.url);
         }
     }
 
     cmd
+}
+
+/// Attach the mpv Lua tracker (`--script` + `--script-opts`) so playback
+/// progress is reported back into drashyam's history for resume.
+fn add_tracker_args(cmd: &mut Command, prefix: &str, tr: &TrackerParams) {
+    if let (Ok(script), Ok(state_file)) = (
+        tracker::ensure_tracker_script(),
+        tracker::state_file_path(&tr.subject_id, tr.season, tr.episode),
+    ) {
+        let script_str = script.to_string_lossy().replace('\\', "/");
+        cmd.arg(format!("{prefix}script={script_str}"));
+        cmd.arg(format!(
+            "{prefix}script-opts={}",
+            tracker::script_opts(&tr.subject_id, tr.season, tr.episode, &state_file)
+        ));
+    }
 }
 
 /// Spawn the player detached. Returns once the child process is spawned.
