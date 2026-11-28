@@ -495,9 +495,6 @@ pub fn stream_cache_subject_id(subject_id: &str, addons: &[InstalledAddon]) -> S
         .collect();
     keys.sort_unstable();
     keys.dedup();
-    if keys.is_empty() {
-        return subject_id.to_string();
-    }
     format!("{subject_id}\u{1f}{}", keys.join("|"))
 }
 
@@ -652,6 +649,13 @@ mod tests {
             stream_cache_subject_id(subject, &with_extra),
             stream_cache_subject_id(subject, &reordered)
         );
-        assert_eq!(stream_cache_subject_id(subject, &[]), subject);
+
+        // The empty configuration must still be namespaced so legacy
+        // unscoped cache entries can never be read back.
+        let all_disabled = vec![stream_addon("https://a.example/manifest.json", false)];
+        let empty_key = stream_cache_subject_id(subject, &[]);
+        assert_ne!(empty_key, subject);
+        assert_eq!(empty_key, stream_cache_subject_id(subject, &all_disabled));
+        assert_ne!(empty_key, key_a);
     }
 }
