@@ -381,8 +381,7 @@ mod tests {
 
     #[test]
     fn detects_scoop_managed_environment() {
-        let win_path =
-            Path::new("C:\\Users\\user\\scoop\\apps\\drashyam\\0.1.23\\drashyam.exe");
+        let win_path = Path::new("C:\\Users\\user\\scoop\\apps\\drashyam\\0.1.23\\drashyam.exe");
         assert!(is_scoop_managed(win_path));
         assert_eq!(detect_environment(win_path), InstallationEnvironment::Scoop);
 

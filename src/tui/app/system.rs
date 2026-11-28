@@ -781,9 +781,7 @@ impl App {
                             self.state.notify(
                                 NotificationKind::Info,
                                 "Update Available",
-                                format!(
-                                    "DRASHYAM v{version} is available. Exit search to view."
-                                ),
+                                format!("DRASHYAM v{version} is available. Exit search to view."),
                             );
                         } else if self.state.is_playing || self.state.download_progress.is_some() {
                             self.state.update_available = Some((version.clone(), notes));
