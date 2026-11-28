@@ -1,8 +1,8 @@
 class MovieboxTui < Formula
   VERSION = "0.1.30"
-  MACOS_SHA256 = "2b7c2ba5c212b1fc0c554eaf5cddc7937bfed0fe74b2ed5321894b7a76bb5929"
-  LINUX_X64_SHA256 = "7aa63669d7c68fbb1b001649edb674d6f543dc1152b57a16afb158ae2f4c6fdf"
-  LINUX_ARM64_SHA256 = "67fca6aefe71d4f1fdeea0feaa70a4b1e319ca814005b04a5ddca1d0436ea7e5"
+  MACOS_SHA256 = "79479d3c4c582653275b9a3b0dc5c7a38252d166a9aefad652bfba81044bcb03"
+  LINUX_X64_SHA256 = "5b4cb9e9d33c341aa08b67f0718c53341b4fb32ec841814683e29afdcf49a791"
+  LINUX_ARM64_SHA256 = "97b576a94beef8ad3e316ef5743ecb3c7b115367d8bacb75b03eff58aeeeedb8"
 
   desc "Stream movies, shows, anime, and live TV from your terminal"
   homepage "https://github.com/kartikkparik/DRASHYAM"

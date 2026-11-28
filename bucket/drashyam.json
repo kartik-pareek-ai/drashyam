@@ -8,12 +8,12 @@
   },
   "architecture": {
     "64bit": {
-      "url": "https://github.com/kartikkparik/DRASHYAM/releases/download/v0.1.30/DRASHYAM_Windows_x64.zip",
-      "hash": "7c705917868cc4cde56d36529182a38e522f589affa25431ccdefa830d9a4d2a"
+      "url": "https://github.com/kartikkparik/drashyam/releases/download/v0.1.30/DRASHYAM_Windows_x64.zip",
+      "hash": "79aeeaa788480e099b473dea653d875f95e3b5f1cfdddaf6df0f7e04cb109a18"
     },
     "arm64": {
-      "url": "https://github.com/kartikkparik/DRASHYAM/releases/download/v0.1.30/DRASHYAM_Windows_arm64.zip",
-      "hash": "c96bf6aec5697bddc45bc661c3532490a715c0f35694f0e591ca85fd00c8ef40"
+      "url": "https://github.com/kartikkparik/drashyam/releases/download/v0.1.30/DRASHYAM_Windows_arm64.zip",
+      "hash": "3c595ae53ff1dba60a8cb66a34ce4fe379a450535e32f9f31804ebafd27c8ee9"
     }
   },
   "bin": "drashyam.exe",
