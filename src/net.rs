@@ -2,9 +2,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use hickory_resolver::TokioResolver;
-use hickory_resolver::config::{
-    CLOUDFLARE, GOOGLE, LookupIpStrategy, QUAD9, ResolverConfig,
-};
+use hickory_resolver::config::{CLOUDFLARE, GOOGLE, LookupIpStrategy, QUAD9, ResolverConfig};
 use hickory_resolver::net::runtime::TokioRuntimeProvider;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 
@@ -21,9 +19,7 @@ fn build_fallback_resolver() -> TokioResolver {
     let mut builder =
         TokioResolver::builder_with_config(fallback_config(), TokioRuntimeProvider::default());
     builder.options_mut().ip_strategy = LookupIpStrategy::Ipv4AndIpv6;
-    builder
-        .build()
-        .expect("fallback DNS resolver build failed")
+    builder.build().expect("fallback DNS resolver build failed")
 }
 
 #[derive(Debug, Default, Clone)]
@@ -189,8 +185,11 @@ mod tests {
         let config = fallback_config();
         let servers = config.name_servers();
         assert!(!servers.is_empty());
-        assert!(servers.iter().any(|server| server.ip
-            == std::net::IpAddr::V4(std::net::Ipv4Addr::new(1, 1, 1, 1))));
+        assert!(
+            servers.iter().any(
+                |server| server.ip == std::net::IpAddr::V4(std::net::Ipv4Addr::new(1, 1, 1, 1))
+            )
+        );
         assert!(servers.iter().all(|server| !server.connections.is_empty()));
     }
 
