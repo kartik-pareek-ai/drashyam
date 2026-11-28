@@ -586,3 +586,47 @@ async fn test_series_details_preserves_season_and_episode_on_language_switch() {
     assert_eq!(app.state().season_list_state.selected(), Some(3));
     assert_eq!(app.state().episode_list_state.selected(), Some(1));
 }
+
+#[test]
+fn test_addon_stream_cache_legacy_entry_unreachable_after_config_change() {
+    use drashyam::cache::{get_provider_stream_cache_typed, set_provider_stream_cache_typed};
+    use drashyam::providers::addons::models::stream_cache_subject_id;
+    use drashyam::providers::models::{ProviderKind, Release, SourceMirror};
+
+    let subject = "tt0111161";
+    let legacy = vec![Release {
+        provider: ProviderKind::Addons,
+        filename: "legacy-episode.mkv".to_string(),
+        quality: Some("1080p".to_string()),
+        codec: None,
+        language: None,
+        size_bytes: None,
+        season: Some(1),
+        episode: Some(1),
+        mirrors: vec![SourceMirror {
+            label: "Legacy".to_string(),
+            resolver_url: "https://legacy.example.com/v.mp4".to_string(),
+            headers: vec![],
+            direct_file: true,
+        }],
+        resource_id: None,
+    }];
+
+    // Simulate a cache entry written before stream cache keys were scoped
+    // to the addon configuration (raw subject id, no namespace).
+    set_provider_stream_cache_typed(ProviderKind::Addons, subject, 1, 1, &legacy);
+    assert!(
+        get_provider_stream_cache_typed(ProviderKind::Addons, subject, 1, 1).is_some(),
+        "legacy unscoped entry should exist at the raw key"
+    );
+
+    // With every stream addon disabled, reads use the namespaced key and
+    // cannot observe the legacy entry even if the invalidation's async
+    // directory deletion has not run yet.
+    let scoped = stream_cache_subject_id(subject, &[]);
+    assert_ne!(scoped, subject);
+    assert!(
+        get_provider_stream_cache_typed(ProviderKind::Addons, &scoped, 1, 1).is_none(),
+        "namespaced read must not return the legacy unscoped entry"
+    );
+}
