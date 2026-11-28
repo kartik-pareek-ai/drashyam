@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "sync": {
+    "remote_url": "https://raw.githubusercontent.com/drashyam/drashyam/main/providers.json",
+    "ttl_secs": 21600,
+    "min_interval_secs": 300
+  },
+  "cinemeta_base": "https://v3-cinemeta.strem.io",
+  "subtitle_providers": [
+    {
+      "name": "wyzie",
+      "base_url": "https://sub.wyzie.io",
+      "search_path": "/search?id={imdb}{season_episode}",
+      "download_path": "/download?id={sub_id}",
+      "enabled": true
+    }
+  ],
+  "stremio_addons": [
+    "https://v3-cinemeta.strem.io/manifest.json"
+  ],
+  "scrapers": [],
+  "update": {
+    "repo": "drashyam/drashyam",
+    "check_on_start": true
+  },
+  "player_preference": ["mpv", "vlc", "iina"]
+}

@@ -1,0 +1,60 @@
+name: provider-health
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'   # every 6 hours
+  workflow_dispatch:
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Check providers.json is valid JSON
+        run: |
+          python3 -c "import json;json.load(open('providers.json'))" \
+            || (echo '::error::providers.json is invalid JSON' && exit 1)
+
+      - name: Smoke-test Cinemeta
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            'https://v3-cinemeta.strem.io/catalog/movie/top.json')
+          echo "cinemeta HTTP $code"
+          [ "$code" = "200" ] || exit 1
+
+      - name: Smoke-test remote providers.json URL
+        run: |
+          url=$(python3 -c "import json;print(json.load(open('providers.json'))['sync']['remote_url'])")
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$url")
+          echo "remote providers.json HTTP $code ($url)"
+          # 404 is acceptable until first publish; anything else must be 2xx/3xx.
+          case "$code" in 2*|3*|404) ;; *) exit 1;; esac
+
+      - name: Smoke-test stremio addons respond
+        run: |
+          python3 - <<'EOF'
+          import json, urllib.request
+          cfg = json.load(open('providers.json'))
+          failed = []
+          for addon in cfg.get('stremio_addons', []):
+              base = addon.rsplit('/manifest.json',1)[0]
+              try:
+                  with urllib.request.urlopen(base + '/manifest.json', timeout=15) as r:
+                      if r.status != 200: failed.append(addon)
+              except Exception as e:
+                  failed.append(f'{addon}: {e}')
+          if failed:
+              print('FAILED addons:', failed)
+              raise SystemExit(1)
+          print('all addons OK')
+          EOF
