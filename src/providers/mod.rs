@@ -117,7 +117,29 @@ fn host_of(url: &str) -> String {
         .to_string()
 }
 
-/// Search wrapper: cinemeta movies+series in parallel.
+/// Search wrapper: cinemeta movies+series in parallel, then relevance-sort
+/// so titles matching the query rank above Cinemeta's raw ordering.
 pub async fn search(ctx: &ProviderContext, query: &str) -> Result<Vec<Meta>> {
-    cinemeta::search_all(&ctx.cinemeta, query, 10).await
+    let mut metas = cinemeta::search_all(&ctx.cinemeta, query, 10).await?;
+    let q = query.trim().to_lowercase();
+    metas.sort_by_cached_key(|m| relevance(&m.name.to_lowercase(), &q));
+    Ok(metas)
+}
+
+/// Lower score = better match. Exact/prefix/substring matches first.
+fn relevance(name: &str, q: &str) -> u8 {
+    if q.is_empty() {
+        return 9;
+    }
+    if name == q {
+        0
+    } else if name.starts_with(q) {
+        1
+    } else if name.contains(q) {
+        2
+    } else if q.split_whitespace().all(|w| name.contains(w)) {
+        3
+    } else {
+        9
+    }
 }

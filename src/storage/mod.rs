@@ -60,9 +60,9 @@ fn fav_path() -> Result<PathBuf> { Ok(data_dir()?.join("favorites.json")) }
 fn providers_cache_path() -> Result<PathBuf> { Ok(data_dir()?.join("providers.json")) }
 fn providers_meta_path() -> Result<PathBuf> { Ok(data_dir()?.join("providers.meta.json")) }
 
-fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T>
+fn read_json<T>(path: &Path) -> Result<T>
 where
-    T: Default,
+    T: for<'de> Deserialize<'de> + Default,
 {
     match fs::read_to_string(path) {
         Ok(s) => serde_json::from_str(&s).with_context(|| format!("parse {}", path.display())),

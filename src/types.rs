@@ -126,11 +126,16 @@ fn default_timeout() -> u64 { 15 }
 pub struct SubtitleProviderConfig {
     pub name: String,
     pub base_url: String,
+    /// "wyzie" = template paths; "stremio" = Stremio /subtitles/{type}/{id}.json protocol.
+    #[serde(default = "default_sub_kind")]
+    pub kind: String,
     pub search_path: String,
     pub download_path: String,
     #[serde(default = "default_true")]
     pub enabled: bool,
 }
+
+fn default_sub_kind() -> String { "wyzie".into() }
 
 /// Root remote-syncable provider configuration (providers.json).
 #[derive(Debug, Clone, Serialize, Deserialize)]

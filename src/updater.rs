@@ -67,18 +67,13 @@ fn target_asset_key() -> String {
 }
 
 fn target_asset_name() -> String {
-    let os = match std::env::consts::OS {
-        "windows" => "windows",
-        "macos" => "macos",
-        other => other,
-    };
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "x86_64",
-        "aarch64" => "aarch64",
-        other => other,
-    };
     let ext = if cfg!(windows) { "zip" } else { "tar.gz" };
-    format!("drashyam-{}-{}.{}", os, arch, ext)
+    format!(
+        "drashyam-{}-{}.{}",
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        ext
+    )
 }
 
 /// Download a release asset to `dest`.

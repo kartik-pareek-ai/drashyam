@@ -151,8 +151,9 @@ pub struct PlayRequest {
     pub start_at_secs: Option<f64>,
 }
 
-/// Spawn the player detached. Returns once the child process is spawned.
-pub async fn play(player: &DetectedPlayer, req: &PlayRequest) -> Result<()> {
+/// Build the exact player command (program + args) for a playback request.
+/// Exposed for `--selftest` dry-run printing and unit testing.
+pub fn build_command(player: &DetectedPlayer, req: &PlayRequest) -> Command {
     let headers = PlayHeaders::from_map(&req.stream.headers);
     let mut cmd = Command::new(&player.path);
 
@@ -200,6 +201,13 @@ pub async fn play(player: &DetectedPlayer, req: &PlayRequest) -> Result<()> {
             cmd.arg(&req.stream.url);
         }
     }
+
+    cmd
+}
+
+/// Spawn the player detached. Returns once the child process is spawned.
+pub async fn play(player: &DetectedPlayer, req: &PlayRequest) -> Result<()> {
+    let mut cmd = build_command(player, req);
 
     // Detach: on Unix use setsid via pre_exec is overkill; spawn + don't await.
     let child = cmd.spawn().context("failed to spawn player")?;

@@ -36,6 +36,9 @@ struct Cli {
     /// Disable update checks.
     #[arg(long)]
     no_update_check: bool,
+    /// Run live integration checks (Cinemeta, subtitles, player commands) and exit.
+    #[arg(long)]
+    selftest: bool,
 }
 
 #[tokio::main]
@@ -45,6 +48,10 @@ async fn main() -> Result<()> {
     if cli.config_dir {
         println!("{}", storage::data_dir()?.display());
         return Ok(());
+    }
+
+    if cli.selftest {
+        return selftest().await;
     }
 
     // Panic hook: restore terminal before printing the panic.
@@ -77,6 +84,90 @@ async fn main() -> Result<()> {
     disable_raw_mode()?;
     execute!(io::stdout(), LeaveAlternateScreen)?;
     res
+}
+
+/// Live end-to-end checks against real APIs (no mocks).
+async fn selftest() -> Result<()> {
+    println!("== drashyam selftest ==\n");
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("drashyam/", env!("CARGO_PKG_VERSION"), " selftest"))
+        .timeout(std::time::Duration::from_secs(20))
+        .build()?;
+    let cfg = storage::embedded_providers();
+    let ctx = providers::ProviderContext::new(client.clone(), &cfg);
+
+    // --- 1. Cinemeta: resolve a real title -------------------------------
+    println!("[1/3] Cinemeta: searching 'inception' ...");
+    let metas = providers::search(&ctx, "inception").await.unwrap_or_default();
+    println!("      {} results", metas.len());
+    for m in metas.iter().take(5) {
+        println!("        - [{}] {} ({})", m.kind, m.name, m.year.clone().unwrap_or_default());
+    }
+    let meta = ctx.cinemeta.meta("movie", "tt1375666").await?;
+    println!("      resolved: {} | imdb={} | year={} | poster={}",
+        meta.name,
+        meta.imdb_id.clone().unwrap_or_default(),
+        meta.year.clone().unwrap_or_default(),
+        meta.poster.clone().unwrap_or_default());
+    assert!(!meta.name.is_empty(), "cinemeta returned empty meta");
+
+    // --- 2. Subtitles: search + download a real .srt ---------------------
+    println!("\n[2/3] Subtitles: searching opensubtitles-v3 for tt1375666 ...");
+    let resolver = subtitles::SubtitleResolver::new(client.clone());
+    let tracks = resolver
+        .search(&cfg.subtitle_providers, &meta, None, None)
+        .await;
+    println!("      {} tracks found", tracks.len());
+    for t in tracks.iter().take(5) {
+        println!("        - {} {} ({})", t.lang, t.release, t.source);
+    }
+    if let Some(first) = tracks.iter().find(|t| t.lang == "en").or(tracks.first()) {
+        let path = resolver.download(first).await?;
+        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        println!("      downloaded: {} ({} bytes)", path.display(), size);
+        assert!(size > 0, "subtitle file is empty");
+    } else {
+        println!("      WARN: no subtitle tracks returned");
+    }
+
+    // --- 3. Player launcher: print generated CLI commands -----------------
+    println!("\n[3/3] Player commands (dry-run, not spawned):");
+    let stream = types::StreamCandidate {
+        url: "https://example.com/master.m3u8".into(),
+        title: "Inception — 1080p".into(),
+        quality: Some("1080p".into()),
+        provider: "selftest".into(),
+        headers: [
+            ("Referer".to_string(), "https://example.com/".to_string()),
+            ("User-Agent".to_string(), "Mozilla/5.0".to_string()),
+            ("Origin".to_string(), "https://example.com".to_string()),
+            ("Cookie".to_string(), "session=abc".to_string()),
+        ]
+        .into_iter()
+        .collect(),
+        seeders: None,
+        size_bytes: None,
+        subtitles: Vec::new(),
+    };
+    let req = player::PlayRequest {
+        stream,
+        title: "Inception (2010)".into(),
+        subtitle_path: Some(std::path::PathBuf::from("C:/temp/drashyam-selftest.srt")),
+        start_at_secs: Some(7542.0),
+    };
+    for kind in [player::PlayerKind::Mpv, player::PlayerKind::Vlc, player::PlayerKind::Iina] {
+        let p = player::DetectedPlayer { kind, path: std::path::PathBuf::from(kind.name()) };
+        let cmd = player::build_command(&p, &req);
+        let std_cmd = cmd.as_std();
+        let argv: Vec<String> = std::iter::once(std_cmd.get_program().to_string_lossy().to_string())
+            .chain(std_cmd.get_args().map(|a| a.to_string_lossy().to_string()))
+            .collect();
+        println!("\n  {}:", kind.name());
+        println!("    {}", argv.join(" "));
+    }
+
+    println!("\n== selftest complete ==");
+    Ok(())
 }
 
 async fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut App) -> Result<()> {
@@ -215,12 +306,10 @@ async fn search_keys(app: &mut App, key: KeyEvent) {
                 app.selected += 1;
             }
         }
-        KeyCode::Char(c) => {
-            if key.modifiers.is_empty() || key.modifiers == KeyModifiers::SHIFT {
-                app.search_input.push(c);
-                // Debounced search on every keystroke is too aggressive; search on Enter
-                // or after idle handled below via a flag — keep Enter-only for now.
-            }
+        KeyCode::Char(c)
+            if key.modifiers.is_empty() || key.modifiers == KeyModifiers::SHIFT =>
+        {
+            app.search_input.push(c);
         }
         _ => {}
     }

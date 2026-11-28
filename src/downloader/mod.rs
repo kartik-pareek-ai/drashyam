@@ -193,7 +193,12 @@ impl Downloader {
     ) -> Result<()> {
         // Pre-allocate file to full size.
         {
-            let f = OpenOptions::new().create(true).write(true).open(part).await?;
+            let f = OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(part)
+                .await?;
             f.set_len(total).await?;
         }
 
