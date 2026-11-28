@@ -131,17 +131,6 @@ impl App {
 
     fn invalidate_addon_stream_caches(&mut self) {
         self.state.stream_pool.clear();
-        if self.state.active_subject_id.as_deref().is_some_and(|sid| {
-            self.provider_for_subject(sid) == crate::providers::models::ProviderKind::Addons
-        }) {
-            self.state.selected_resources.clear();
-        }
-        self.state.provider_generation = self.state.provider_generation.wrapping_add(1);
-        self.state.active_resource_request = self.state.active_resource_request.wrapping_add(1);
-        self.state.is_loading = false;
-        self.state.is_fetching_streams = false;
-        self.request_tasks.cancel_streams();
-        self.request_tasks.cancel_episode_prefetch();
         self.addon_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let streams_dir = crate::cache::get_provider_cache_dir(
@@ -151,5 +140,32 @@ impl App {
         tokio::task::spawn_blocking(move || {
             let _ = std::fs::remove_dir_all(streams_dir);
         });
+
+        let subject_is_addons = self.state.active_subject_id.as_deref().is_some_and(|sid| {
+            self.provider_for_subject(sid) == crate::providers::models::ProviderKind::Addons
+        });
+        if !subject_is_addons {
+            return;
+        }
+
+        self.state.selected_resources.clear();
+        self.state.provider_generation = self.state.provider_generation.wrapping_add(1);
+        self.state.active_resource_request = self.state.active_resource_request.wrapping_add(1);
+        self.state.is_loading = false;
+        self.state.is_fetching_streams = false;
+        self.request_tasks.cancel_streams();
+        self.request_tasks.cancel_episode_prefetch();
+
+        if self.state.is_waiting_for_download_stream {
+            self.state.is_waiting_for_download_stream = false;
+            self.state.download_queue.clear();
+            self.state.download_queue_total = 0;
+            self.state.season_subtitle_preference = None;
+            self.state.notify(
+                NotificationKind::Warning,
+                "Download cancelled",
+                "Addon configuration changed while resolving streams. Restart the download to use the updated addons.",
+            );
+        }
     }
 }

@@ -276,6 +276,8 @@ fn test_environment_detection() {
             | InstallationEnvironment::WindowsHelper
             | InstallationEnvironment::Flatpak
             | InstallationEnvironment::Snap
+            | InstallationEnvironment::Termux
+            | InstallationEnvironment::Scoop
     ));
     let writable = is_writable(&current_exe);
     assert!(
@@ -285,6 +287,8 @@ fn test_environment_detection() {
             || env == InstallationEnvironment::WindowsHelper
             || env == InstallationEnvironment::Flatpak
             || env == InstallationEnvironment::Snap
+            || env == InstallationEnvironment::Termux
+            || env == InstallationEnvironment::Scoop
     );
 }
 
