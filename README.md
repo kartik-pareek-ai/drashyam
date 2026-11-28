@@ -84,7 +84,7 @@ Windows (PowerShell, after downloading `install.ps1`):
 .\install.ps1 -Uninstall
 ```
 
-Or re-run the install command (`curl ... | bash` or `irm ... | iex`) and select uninstall from the menu.
+Re-running the install command (`curl ... | bash` or `irm ... | iex`) also shows an uninstall menu option, but only when the installed version matches the release being installed — the flags above work in every case.
 
 Or via package manager:
 ```bash

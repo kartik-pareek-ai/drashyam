@@ -109,7 +109,7 @@ gh attestation verify <archive-file> -R kartikkparik/drashyam
 <details>
 <summary><b>Desinstalar</b></summary>
 
-Vuelve a ejecutar el comando de instalación (`curl ... | bash` o `irm ... | iex`) y selecciona `2) Uninstall`, o pasa el flag directamente:
+Al reejecutar el comando de instalación aparece la opción `2) Uninstall` (solo cuando la versión instalada coincide con la release); en todos los casos usa el siguiente flag:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall

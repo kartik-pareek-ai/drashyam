@@ -109,7 +109,7 @@ gh attestation verify <archive-file> -R kartikkparik/drashyam
 <details>
 <summary><b>আনইনস্টল (Uninstall)</b></summary>
 
-ইনস্টল কমান্ডটি (`curl ... | bash` অথবা `irm ... | iex`) পুনরায় রান করে `2) Uninstall` নির্বাচন করুন, অথবা সরাসরি ফ্ল্যাগ দিন:
+ইনস্টল কমান্ডটি পুনরায় রান করলে `2) Uninstall` মেনু আসে (এটি শুধু তখনই দেখায় যখন ইনস্টল করা ভার্সন রিলিজের সাথে মেলে); সব ক্ষেত্রে নিচের ফ্ল্যাগটি ব্যবহার করুন:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall

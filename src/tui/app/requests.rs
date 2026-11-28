@@ -1283,6 +1283,9 @@ impl App {
                         .unwrap_or_else(|| id.starts_with("series:") || season > 0 || episode > 0);
 
                     let has_stream_addons = addons.iter().any(|a| a.enabled && a.provides_stream);
+                    let addon_generation = self.addon_generation.clone();
+                    let addon_gen_snapshot =
+                        addon_generation.load(std::sync::atomic::Ordering::Relaxed);
                     self.request_tasks.spawn_streams(async move {
                         if !has_stream_addons {
                             sender
@@ -1304,6 +1307,12 @@ impl App {
                             )
                             .await;
 
+                        if addon_generation.load(std::sync::atomic::Ordering::Relaxed)
+                            != addon_gen_snapshot
+                        {
+                            return;
+                        }
+
                         if !blocked_addons.is_empty() {
                             sender
                                 .send(Action::SetStatus(format!(
@@ -1318,13 +1327,17 @@ impl App {
                             let releases_clone = releases.clone();
                             let provider = context.provider;
                             tokio::task::spawn_blocking(move || {
-                                crate::cache::set_provider_stream_cache_typed(
-                                    provider,
-                                    &id_clone,
-                                    season,
-                                    episode,
-                                    &releases_clone,
-                                );
+                                if addon_generation.load(std::sync::atomic::Ordering::Relaxed)
+                                    == addon_gen_snapshot
+                                {
+                                    crate::cache::set_provider_stream_cache_typed(
+                                        provider,
+                                        &id_clone,
+                                        season,
+                                        episode,
+                                        &releases_clone,
+                                    );
+                                }
                             });
 
                             sender
