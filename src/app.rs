@@ -109,6 +109,47 @@ pub struct App {
 
     pub tx: mpsc::UnboundedSender<AsyncMsg>,
     pub rx: mpsc::UnboundedReceiver<AsyncMsg>,
+
+    /// Clickable regions recorded during the last render, for mouse support.
+    pub click_regions: Vec<(ratatui::layout::Rect, ClickTarget)>,
+}
+
+/// Streams visible in the StreamPicker after language/quality filtering.
+pub fn filtered_streams(app: &App) -> Vec<StreamCandidate> {
+    let lang = app.selected_language.as_deref().unwrap_or("Unknown");
+    let quality = app.selected_quality.as_deref();
+    app.streams
+        .iter()
+        .filter(|s| {
+            s.inferred_language() == lang
+                && quality
+                    .map(|q| {
+                        s.quality
+                            .clone()
+                            .or_else(|| s.guessed_quality())
+                            .unwrap_or_else(|| "?".into())
+                            == q
+                    })
+                    .unwrap_or(true)
+        })
+        .cloned()
+        .collect()
+}
+
+/// A UI element the mouse can click, mapped back to app state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClickTarget {
+    Home(usize),
+    SearchResult(usize),
+    Favorite(usize),
+    Stream(usize),
+    Language(usize),
+    Quality(usize),
+    Subtitle(usize),
+    Player(usize),
+    Episode(usize),
+    DetailsPlay,
+    DetailsFavorite,
 }
 
 impl App {
@@ -170,6 +211,7 @@ impl App {
             poster_proto: None,
             image_picker: None,
             poster_meta_id: None,
+            click_regions: Vec::new(),
             tx,
             rx,
         };
@@ -305,12 +347,20 @@ impl App {
     fn handle_stream_event(&mut self, ev: StreamEvent) {
         match ev {
             StreamEvent::Found(c) => {
-                // Dedupe by URL and cap the list — addons like Torrentio can
-                // return hundreds of magnet entries.
+                // Dedupe by URL. Cap magnets harder than direct streams so
+                // Torrentio's hundreds of magnets can't crowd out playable
+                // HTTP sources that arrive later.
                 if self.streams.iter().any(|s| s.url == c.url) {
                     return;
                 }
-                if self.streams.len() >= 200 {
+                let is_magnet = !c.is_direct_http();
+                let same_kind = self
+                    .streams
+                    .iter()
+                    .filter(|s| !s.is_direct_http() == is_magnet)
+                    .count();
+                let cap = if is_magnet { 100 } else { 200 };
+                if same_kind >= cap {
                     return;
                 }
                 self.streams.push(c);

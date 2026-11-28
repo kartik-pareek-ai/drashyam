@@ -1,4 +1,5 @@
 pub mod cinemeta;
+pub mod moviebox;
 pub mod native_scraper;
 pub mod remote_sync;
 pub mod stremio;
@@ -96,6 +97,22 @@ pub async fn race_streams(
         providers_running += 1;
     }
 
+    // 3. MovieBox signed API — search title → subjectId → direct streams.
+    {
+        let client = ctx.client.clone();
+        let name = meta.name.clone();
+        let year = meta.year.clone();
+        let kind = meta.kind.clone();
+        let se = season.unwrap_or(0) as usize;
+        let ep = episode.unwrap_or(0) as usize;
+        set.push(Box::pin(async move {
+            let mb = moviebox::client::MovieBoxClient::new_with_client(client);
+            let v = moviebox_streams(&mb, &name, year.as_deref(), &kind, se, ep).await;
+            ("moviebox".to_string(), v)
+        }));
+        providers_running += 1;
+    }
+
     let mut total = 0usize;
     while let Some((provider, streams)) = set.next().await {
         providers_running = providers_running.saturating_sub(1);
@@ -117,6 +134,128 @@ fn host_of(url: &str) -> String {
         .and_then(|r| r.split('/').next())
         .unwrap_or("addon")
         .to_string()
+}
+
+/// MovieBox pipeline: search title → pick best subject → resolve streams.
+async fn moviebox_streams(
+    mb: &moviebox::client::MovieBoxClient,
+    name: &str,
+    year: Option<&str>,
+    kind: &str,
+    season: usize,
+    episode: usize,
+) -> Vec<StreamCandidate> {
+    let subjects = match mb.search_subjects(name).await {
+        Ok(s) => s,
+        Err(e) => {
+            log::warn!("moviebox search failed for {name:?}: {e}");
+            return Vec::new();
+        }
+    };
+    if subjects.is_empty() {
+        return Vec::new();
+    }
+
+    // Pick the best subject: prefer matching year and media type.
+    let want_series = kind == "series";
+    let mut scored: Vec<(i32, &moviebox::models::CatalogItem)> = subjects
+        .iter()
+        .map(|s| {
+            let mut score = 0i32;
+            let is_series = matches!(s.media_type, moviebox::models::MediaType::Series);
+            if is_series == want_series {
+                score += 2;
+            }
+            if let (Some(want), Some(got)) = (year, s.year.as_deref()) {
+                if want == got {
+                    score += 3;
+                }
+            }
+            // Title similarity: exact > prefix > substring.
+            let t = s.title.to_lowercase();
+            let n = name.to_lowercase();
+            if t == n {
+                score += 5;
+            } else if t.starts_with(&n) || n.starts_with(&t) {
+                score += 3;
+            } else if t.contains(&n) || n.contains(&t) {
+                score += 1;
+            }
+            (score, s)
+        })
+        .collect();
+    scored.sort_by_key(|a| std::cmp::Reverse(a.0));
+
+    // Query the top few subjects in parallel — different subjects often carry
+    // different audio languages (e.g. "Inception" vs "Inception [Hindi]").
+    let top: Vec<String> = scored
+        .iter()
+        .take(3)
+        .map(|(_, s)| s.id.value.clone())
+        .collect();
+    let mut releases = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut handles = Vec::new();
+    for sid in top {
+        // episode_streams takes &self — clone the client handle per task.
+        let mb2 = mb.clone();
+        handles.push(tokio::spawn(async move {
+            mb2.episode_streams(&sid, season, episode).await
+        }));
+    }
+    for h in handles {
+        match h.await {
+            Ok(Ok(rs)) => {
+                for r in rs {
+                    if let Some(url) = r.direct_url() {
+                        let base = url.split('?').next().unwrap_or(url).to_string();
+                        if base.is_empty() || !seen.insert(base) {
+                            continue;
+                        }
+                    }
+                    releases.push(r);
+                }
+            }
+            Ok(Err(e)) => log::warn!("moviebox episode_streams failed: {e}"),
+            Err(e) => log::warn!("moviebox task join failed: {e}"),
+        }
+    }
+    if releases.is_empty() {
+        return Vec::new();
+    }
+
+    releases
+        .iter()
+        .filter_map(|rel| {
+            let mirror = rel.mirrors.first()?;
+            let url = mirror.resolver_url.clone();
+            if !url.starts_with("http") {
+                return None;
+            }
+            let mut headers = std::collections::HashMap::new();
+            for (k, v) in &mirror.headers {
+                headers.insert(k.clone(), v.clone());
+            }
+            // Always send the MovieBox referer for CDN access.
+            headers
+                .entry("Referer".to_string())
+                .or_insert_with(|| moviebox::STREAM_REFERER.to_string());
+            Some(StreamCandidate {
+                url,
+                title: rel.filename.clone(),
+                quality: rel.quality.clone().or_else(|| {
+                    let q = format!("{}p", rel.resolution_u64());
+                    Some(q)
+                }),
+                provider: "moviebox".to_string(),
+                headers,
+                seeders: None,
+                size_bytes: rel.size_bytes,
+                language: rel.language.clone(),
+                subtitles: Vec::new(),
+            })
+        })
+        .collect()
 }
 
 /// Search wrapper: cinemeta movies+series in parallel, then relevance-sort

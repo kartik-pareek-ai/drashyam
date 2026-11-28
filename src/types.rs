@@ -44,6 +44,13 @@ impl StreamCandidate {
                 return lang.to_string();
             }
         }
+        // Standalone "en" token (e.g. "Vidzee EN", "[...] en").
+        if hay
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|w| w == "en")
+        {
+            return "English".to_string();
+        }
         "Unknown".to_string()
     }
 }

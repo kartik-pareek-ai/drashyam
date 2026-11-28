@@ -1,6 +1,6 @@
 pub mod art;
 
-use crate::app::{App, Screen};
+use crate::app::{App, ClickTarget, Screen, filtered_streams};
 use crate::storage;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -12,6 +12,7 @@ const ACCENT: Color = Color::Cyan;
 const DIM: Color = Color::DarkGray;
 
 pub fn render(f: &mut Frame, app: &mut App) {
+    app.click_regions.clear();
     let area = f.area();
     // Update banner (non-intrusive, top line).
     let mut y_offset = 0u16;
@@ -72,7 +73,7 @@ fn footer_for(s: Screen) -> &'static str {
     }
 }
 
-fn home(f: &mut Frame, app: &App, area: Rect) {
+fn home(f: &mut Frame, app: &mut App, area: Rect) {
     let v = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(5), Constraint::Min(3), Constraint::Length(6)])
@@ -98,9 +99,12 @@ fn home(f: &mut Frame, app: &App, area: Rect) {
         ListItem::new("Downloads"),
         ListItem::new("Settings"),
     ];
+    let item_count = items.len();
     let mut state = ListState::default();
     state.select(Some(app.home_selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" menu "));
+    let inner = Rect::new(v[1].x + 1, v[1].y + 1, v[1].width.saturating_sub(2), v[1].height.saturating_sub(2));
+    register_list_regions(app, inner, item_count, app.home_selected, ClickTarget::Home);
     f.render_stateful_widget(list, v[1], &mut state);
 
     // Recent history strip
@@ -123,7 +127,7 @@ fn home(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(recent_list, v[2]);
 }
 
-fn search(f: &mut Frame, app: &App, area: Rect) {
+fn search(f: &mut Frame, app: &mut App, area: Rect) {
     let v = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(3), Constraint::Min(3)])
@@ -152,6 +156,8 @@ fn search(f: &mut Frame, app: &App, area: Rect) {
     let mut state = ListState::default();
     state.select(Some(app.selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" results "));
+    let inner = Rect::new(v[1].x + 1, v[1].y + 1, v[1].width.saturating_sub(2), v[1].height.saturating_sub(2));
+    register_list_regions(app, inner, app.results.len(), app.selected, ClickTarget::SearchResult);
     f.render_stateful_widget(list, v[1], &mut state);
 }
 
@@ -230,6 +236,8 @@ fn details(f: &mut Frame, app: &mut App, area: Rect) {
         let ep_list = List::new(eps).block(
             Block::default().borders(Borders::ALL).title(" episodes (enter to play) "),
         );
+        let ep_inner = Rect::new(ep_area.x + 1, ep_area.y + 1, ep_area.width.saturating_sub(2), ep_area.height.saturating_sub(2));
+        register_list_regions(app, ep_inner, meta.episodes.len().min(30), app.episode_selected, ClickTarget::Episode);
         f.render_widget(ep_list, ep_area);
     }
 }
@@ -248,7 +256,35 @@ fn textwrap_chunks(s: &str, width: usize) -> Vec<String> {
     out
 }
 
-fn language_picker(f: &mut Frame, app: &App, area: Rect) {
+/// Register clickable rows for a bordered list. `inner` is the list's inner
+/// area (inside borders); each item occupies one row. Accounts for ratatui's
+/// auto-scroll offset so clicks map to the right item.
+fn register_list_regions(
+    app: &mut App,
+    inner: Rect,
+    count: usize,
+    selected: usize,
+    make: impl Fn(usize) -> ClickTarget,
+) {
+    if inner.height == 0 || count == 0 {
+        return;
+    }
+    let h = inner.height as usize;
+    let offset = if count > h {
+        selected.saturating_sub(h - 1)
+    } else {
+        0
+    };
+    for i in offset..(offset + h).min(count) {
+        let row = inner.y + (i - offset) as u16;
+        app.click_regions.push((
+            Rect::new(inner.x, row, inner.width, 1),
+            make(i),
+        ));
+    }
+}
+
+fn language_picker(f: &mut Frame, app: &mut App, area: Rect) {
     let v = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(1), Constraint::Min(3)])
@@ -277,10 +313,12 @@ fn language_picker(f: &mut Frame, app: &App, area: Rect) {
     let mut state = ListState::default();
     state.select(Some(app.language_selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" select language "));
+    let inner = Rect::new(v[1].x + 1, v[1].y + 1, v[1].width.saturating_sub(2), v[1].height.saturating_sub(2));
+    register_list_regions(app, inner, app.available_languages.len(), app.language_selected, ClickTarget::Language);
     f.render_stateful_widget(list, v[1], &mut state);
 }
 
-fn quality_picker(f: &mut Frame, app: &App, area: Rect) {
+fn quality_picker(f: &mut Frame, app: &mut App, area: Rect) {
     let v = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(1), Constraint::Min(3)])
@@ -311,10 +349,12 @@ fn quality_picker(f: &mut Frame, app: &App, area: Rect) {
     let mut state = ListState::default();
     state.select(Some(app.quality_selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" select quality "));
+    let inner = Rect::new(v[1].x + 1, v[1].y + 1, v[1].width.saturating_sub(2), v[1].height.saturating_sub(2));
+    register_list_regions(app, inner, app.available_qualities.len(), app.quality_selected, ClickTarget::Quality);
     f.render_stateful_widget(list, v[1], &mut state);
 }
 
-fn stream_picker(f: &mut Frame, app: &App, area: Rect) {
+fn stream_picker(f: &mut Frame, app: &mut App, area: Rect) {
     let v = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(1), Constraint::Min(3)])
@@ -331,16 +371,7 @@ fn stream_picker(f: &mut Frame, app: &App, area: Rect) {
     );
 
     // Filter streams by selected language and quality
-    let lang = app.selected_language.as_deref().unwrap_or("Unknown");
-    let quality = app.selected_quality.as_deref();
-    let filtered: Vec<_> = app.streams.iter()
-        .filter(|s| {
-            s.inferred_language() == lang
-                && quality.map(|q| {
-                    s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == q
-                }).unwrap_or(true)
-        })
-        .collect();
+    let filtered = filtered_streams(app);
 
     let items: Vec<ListItem> = filtered
         .iter()
@@ -366,10 +397,12 @@ fn stream_picker(f: &mut Frame, app: &App, area: Rect) {
     let mut state = ListState::default();
     state.select(Some(app.stream_selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" streams "));
+    let inner = Rect::new(v[1].x + 1, v[1].y + 1, v[1].width.saturating_sub(2), v[1].height.saturating_sub(2));
+    register_list_regions(app, inner, filtered.len(), app.stream_selected, ClickTarget::Stream);
     f.render_stateful_widget(list, v[1], &mut state);
 }
 
-fn subtitle_picker(f: &mut Frame, app: &App, area: Rect) {
+fn subtitle_picker(f: &mut Frame, app: &mut App, area: Rect) {
     let status = if app.subs_loading { "loading subtitles…".to_string() } else { format!("{} tracks", app.subtitle_tracks.len()) };
     let v = Layout::default()
         .direction(Direction::Vertical)
@@ -389,10 +422,12 @@ fn subtitle_picker(f: &mut Frame, app: &App, area: Rect) {
     let mut state = ListState::default();
     state.select(Some(app.subtitle_selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" subtitles "));
+    let inner = Rect::new(v[1].x + 1, v[1].y + 1, v[1].width.saturating_sub(2), v[1].height.saturating_sub(2));
+    register_list_regions(app, inner, app.subtitle_tracks.len(), app.subtitle_selected, ClickTarget::Subtitle);
     f.render_stateful_widget(list, v[1], &mut state);
 }
 
-fn favorites(f: &mut Frame, app: &App, area: Rect) {
+fn favorites(f: &mut Frame, app: &mut App, area: Rect) {
     let items: Vec<ListItem> = app
         .favorites
         .iter()
@@ -405,10 +440,12 @@ fn favorites(f: &mut Frame, app: &App, area: Rect) {
     let mut state = ListState::default();
     state.select(Some(app.favorites_selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" favorites "));
+    let inner = Rect::new(area.x + 1, area.y + 1, area.width.saturating_sub(2), area.height.saturating_sub(2));
+    register_list_regions(app, inner, app.favorites.len(), app.favorites_selected, ClickTarget::Favorite);
     f.render_stateful_widget(list, area, &mut state);
 }
 
-fn downloads(f: &mut Frame, app: &App, area: Rect) {
+fn downloads(f: &mut Frame, app: &mut App, area: Rect) {
     let items: Vec<ListItem> = app
         .downloads
         .iter()
@@ -424,7 +461,7 @@ fn downloads(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(list, area);
 }
 
-fn settings(f: &mut Frame, app: &App, area: Rect) {
+fn settings(f: &mut Frame, app: &mut App, area: Rect) {
     let lines = vec![
         Line::from(Span::styled("DRASHYAM SETTINGS", Style::default().fg(ACCENT).add_modifier(Modifier::BOLD))),
         Line::from(""),
@@ -441,7 +478,7 @@ fn settings(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(p, area);
 }
 
-fn player_select(f: &mut Frame, app: &App, area: Rect) {
+fn player_select(f: &mut Frame, app: &mut App, area: Rect) {
     let items: Vec<ListItem> = app
         .players
         .iter()
@@ -454,6 +491,8 @@ fn player_select(f: &mut Frame, app: &App, area: Rect) {
     let mut state = ListState::default();
     state.select(Some(app.player_selected));
     let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" choose player "));
+    let inner = Rect::new(area.x + 1, area.y + 1, area.width.saturating_sub(2), area.height.saturating_sub(2));
+    register_list_regions(app, inner, app.players.len(), app.player_selected, ClickTarget::Player);
     f.render_stateful_widget(list, area, &mut state);
 }
 

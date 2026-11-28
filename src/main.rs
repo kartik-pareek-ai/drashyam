@@ -13,7 +13,7 @@ mod ui;
 mod updater;
 
 use anyhow::Result;
-use app::{App, AsyncMsg, Screen};
+use app::{App, AsyncMsg, ClickTarget, Screen};
 use clap::Parser;
 use crate::types::Meta;
 use crossterm::{
@@ -177,6 +177,47 @@ async fn selftest() -> Result<()> {
         "no direct http(s) streams resolved by native scrapers"
     );
     println!("      OK: {} direct http stream(s) ({} magnet skipped)", direct_http, magnets);
+
+    // --- 3b. MovieBox signed API: search → subject → direct streams -------
+    println!("\n[3b/4] MovieBox provider: searching + resolving streams ...");
+    {
+        let mb = providers::moviebox::client::MovieBoxClient::new_with_client(client.clone());
+        match mb.search_subjects(&meta.name).await {
+            Ok(subjects) => {
+                println!("      {} subjects found", subjects.len());
+                for s in subjects.iter().take(3) {
+                    println!(
+                        "        - {} ({:?}, year={:?})",
+                        s.title, s.media_type, s.year
+                    );
+                }
+                if let Some(best) = subjects.first() {
+                    let se = 0usize;
+                    let ep = 0usize;
+                    match mb.episode_streams(&best.id.value, se, ep).await {
+                        Ok(releases) => {
+                            println!("      {} releases resolved", releases.len());
+                            for r in releases.iter().take(5) {
+                                println!(
+                                    "        - {} | {:?} | {} bytes",
+                                    r.filename,
+                                    r.quality,
+                                    r.size_bytes.unwrap_or(0)
+                                );
+                            }
+                            let playable = releases
+                                .iter()
+                                .filter(|r| r.direct_url().is_some())
+                                .count();
+                            println!("      {} playable direct urls", playable);
+                        }
+                        Err(e) => println!("      WARN: episode_streams failed: {e}"),
+                    }
+                }
+            }
+            Err(e) => println!("      WARN: moviebox search failed: {e}"),
+        }
+    }
 
     // --- 4. Player launcher: print generated CLI commands -----------------
     println!("\n[4/4] Player commands (dry-run, not spawned):");
@@ -483,68 +524,143 @@ async fn handle_key(app: &mut App, key: KeyEvent) {
     }
 }
 
-/// Handle mouse clicks — convert to keyboard equivalents for simplicity.
+/// Handle mouse clicks using the clickable regions recorded during render.
 async fn handle_mouse(app: &mut App, mouse: MouseEvent) {
     if mouse.kind != MouseEventKind::Down(crossterm::event::MouseButton::Left) {
         return;
     }
-    // For now, mouse clicks on Home screen items trigger selection
-    match app.screen {
-        Screen::Home => {
-            // Approximate: click anywhere on the list area selects item
-            // Real implementation would need layout coordinates
-            // For now, just trigger Enter on current selection
-            handle_key(app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).await;
+    let pos = ratatui::layout::Position::new(mouse.column, mouse.row);
+    let target = app
+        .click_regions
+        .iter()
+        .find(|(rect, _)| rect.contains(pos))
+        .map(|(_, t)| *t);
+    let Some(target) = target else { return };
+
+    match target {
+        ClickTarget::Home(i) => {
+            app.home_selected = i;
+            match i {
+                0 => app.screen = Screen::Search,
+                1 => {
+                    app.favorites_selected = 0;
+                    app.screen = Screen::Favorites;
+                }
+                2 => app.screen = Screen::Downloads,
+                3 => app.screen = Screen::Settings,
+                _ => {}
+            }
         }
-        Screen::Search => {
-            // Click in results area selects item
-            if mouse.row > 3 && mouse.row < 30 {
-                let idx = (mouse.row - 4) as usize;
-                if idx < app.results.len() {
-                    app.selected = idx;
+        ClickTarget::SearchResult(i) => {
+            if let Some(meta) = app.results.get(i).cloned() {
+                app.selected = i;
+                open_details(app, meta).await;
+            }
+        }
+        ClickTarget::Favorite(i) => {
+            if let Some(fav) = app.favorites.get(i).cloned() {
+                app.favorites_selected = i;
+                let tx = app.tx.clone();
+                let ctx = app.ctx.clone();
+                let kind = fav.kind.clone();
+                let id = fav.id.clone();
+                tokio::spawn(async move {
+                    let res = ctx.cinemeta.meta(&kind, &id).await;
+                    let _ = tx.send(AsyncMsg::MetaDone(res.map_err(|e| e.to_string())));
+                });
+                app.screen = Screen::Details;
+                app.current_meta = None;
+                app.detail_msg = "loading…".into();
+            }
+        }
+        ClickTarget::Stream(i) => {
+            let filtered = app::filtered_streams(app);
+            if i < filtered.len() {
+                app.stream_selected = i;
+                if let Some(stream) = filtered.get(i).cloned() {
+                    if !stream.is_direct_http() {
+                        handle_indirect_stream(app, stream).await;
+                    } else {
+                        app.pending_subtitle = None;
+                        app.screen = Screen::SubtitlePicker;
+                        app.subtitle_selected = 0;
+                        app.subs_loading = true;
+                        load_subtitles(app, stream);
+                    }
                 }
             }
         }
-        Screen::StreamPicker | Screen::LanguagePicker | Screen::QualityPicker | Screen::SubtitlePicker => {
-            // Click on list items selects them
-            if mouse.row > 1 && mouse.row < 30 {
-                let idx = (mouse.row - 2) as usize;
-                match app.screen {
-                    Screen::StreamPicker => {
-                        let lang = app.selected_language.as_deref().unwrap_or("Unknown");
-                        let quality = app.selected_quality.as_deref();
-                        let filtered: Vec<_> = app.streams.iter()
-                            .filter(|s| {
-                                s.inferred_language() == lang
-                                    && quality.map(|q| {
-                                        s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == q
-                                    }).unwrap_or(true)
-                            })
-                            .cloned()
-                            .collect();
-                        if idx < filtered.len() {
-                            app.stream_selected = idx;
-                        }
-                    }
-                    Screen::LanguagePicker => {
-                        if idx < app.available_languages.len() {
-                            app.language_selected = idx;
-                        }
-                    }
-                    Screen::QualityPicker => {
-                        if idx < app.available_qualities.len() {
-                            app.quality_selected = idx;
-                        }
-                    }
-                    Screen::SubtitlePicker
-                        if idx < app.subtitle_tracks.len() => {
-                            app.subtitle_selected = idx;
-                        }
-                    _ => {}
+        ClickTarget::Language(i) => {
+            if i < app.available_languages.len() {
+                app.language_selected = i;
+                if let Some(lang) = app.available_languages.get(i).cloned() {
+                    app.selected_language = Some(lang.clone());
+                    let mut qualities: Vec<String> = app
+                        .streams
+                        .iter()
+                        .filter(|s| s.inferred_language() == lang)
+                        .map(|s| {
+                            s.quality
+                                .clone()
+                                .or_else(|| s.guessed_quality())
+                                .unwrap_or_else(|| "?".into())
+                        })
+                        .collect();
+                    qualities.sort();
+                    qualities.dedup();
+                    qualities.sort_by_key(|q| match q.as_str() {
+                        "2160p" | "4K" | "8K" => 0,
+                        "1080p" => 1,
+                        "720p" => 2,
+                        "480p" => 3,
+                        "360p" => 4,
+                        _ => 5,
+                    });
+                    app.available_qualities = qualities;
+                    app.quality_selected = 0;
+                    app.selected_quality = None;
+                    app.screen = Screen::QualityPicker;
                 }
             }
         }
-        _ => {}
+        ClickTarget::Quality(i) => {
+            if i < app.available_qualities.len() {
+                app.quality_selected = i;
+                if let Some(q) = app.available_qualities.get(i).cloned() {
+                    app.selected_quality = Some(q);
+                    app.stream_selected = 0;
+                    app.screen = Screen::StreamPicker;
+                }
+            }
+        }
+        ClickTarget::Subtitle(i) => {
+            if i < app.subtitle_tracks.len() {
+                app.subtitle_selected = i;
+                sub_keys(app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).await;
+            }
+        }
+        ClickTarget::Player(i) => {
+            if i < app.players.len() {
+                app.player_selected = i;
+                player_keys(app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).await;
+            }
+        }
+        ClickTarget::Episode(i) => {
+            if let Some(meta) = app.current_meta.clone() {
+                if let Some(ep) = meta.episodes.get(i) {
+                    app.episode_selected = i;
+                    app.current_season = Some(ep.season);
+                    app.current_episode = Some(ep.episode);
+                    start_stream_race(app);
+                }
+            }
+        }
+        ClickTarget::DetailsPlay => {
+            details_keys(app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).await;
+        }
+        ClickTarget::DetailsFavorite => {
+            details_keys(app, KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE)).await;
+        }
     }
 }
 

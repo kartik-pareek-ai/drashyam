@@ -21,6 +21,12 @@ dirs = "6"
 anyhow = "1"
 thiserror = "2"
 futures = "0.3"
+base64 = "0.22"
+hmac = "0.12"
+md-5 = "0.10"
+rand = "0.9"
+url = "2"
+log = "0.4"
 
 [profile.release]
 opt-level = 3
