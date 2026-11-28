@@ -165,6 +165,7 @@ impl NativeScraper {
                 headers: rule.stream_headers.clone(),
                 seeders: None,
                 size_bytes: None,
+                language: None,
                 subtitles: Vec::new(),
             };
             out.push(cand);

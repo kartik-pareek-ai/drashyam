@@ -11,9 +11,41 @@ pub struct StreamCandidate {
     pub headers: HashMap<String, String>,
     pub seeders: Option<u64>,
     pub size_bytes: Option<u64>,
+    /// Detected audio language (e.g., "English", "Hindi", "Auto").
+    #[serde(default)]
+    pub language: Option<String>,
     /// Subtitle tracks embedded in the stream info (rare; most come via resolver).
     #[serde(default)]
     pub subtitles: Vec<SubtitleTrack>,
+}
+
+impl StreamCandidate {
+    /// Infer language from title/provider keywords.
+    pub fn inferred_language(&self) -> String {
+        if let Some(lang) = &self.language {
+            return lang.clone();
+        }
+        let hay = format!("{} {}", self.title, self.provider).to_lowercase();
+        for (keyword, lang) in [
+            ("hindi", "Hindi"),
+            ("english", "English"),
+            ("tamil", "Tamil"),
+            ("telugu", "Telugu"),
+            ("malayalam", "Malayalam"),
+            ("kannada", "Kannada"),
+            ("bengali", "Bengali"),
+            ("marathi", "Marathi"),
+            ("punjabi", "Punjabi"),
+            ("gujarati", "Gujarati"),
+            ("auto", "Auto"),
+            ("multi", "Multi"),
+        ] {
+            if hay.contains(keyword) {
+                return lang.to_string();
+            }
+        }
+        "Unknown".to_string()
+    }
 }
 
 /// A subtitle track available for download.

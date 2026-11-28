@@ -149,6 +149,7 @@ fn parse_stream(v: &Value, _addon_base: &str) -> Option<StreamCandidate> {
         headers,
         seeders: v.get("seeders").and_then(|x| x.as_u64()),
         size_bytes: None,
+        language: None,
         subtitles: Vec::new(),
     })
 }

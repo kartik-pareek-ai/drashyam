@@ -33,6 +33,8 @@ pub fn render(f: &mut Frame, app: &mut App) {
         Screen::Search => search(f, app, body),
         Screen::Favorites => favorites(f, app, body),
         Screen::Details => details(f, app, body),
+        Screen::LanguagePicker => language_picker(f, app, body),
+        Screen::QualityPicker => quality_picker(f, app, body),
         Screen::StreamPicker => stream_picker(f, app, body),
         Screen::SubtitlePicker => subtitle_picker(f, app, body),
         Screen::Downloads => downloads(f, app, body),
@@ -60,6 +62,8 @@ fn footer_for(s: Screen) -> &'static str {
         Screen::Search => "type to search · enter select · esc back",
         Screen::Favorites => "enter open · d delete · esc back",
         Screen::Details => "enter play · f favorite · r refresh · esc back",
+        Screen::LanguagePicker => "enter select language · esc back",
+        Screen::QualityPicker => "enter select quality · esc back",
         Screen::StreamPicker => "enter play · esc back · streams appear live",
         Screen::SubtitlePicker => "enter download+play · n no subs · esc back",
         Screen::Downloads => "esc back",
@@ -244,6 +248,72 @@ fn textwrap_chunks(s: &str, width: usize) -> Vec<String> {
     out
 }
 
+fn language_picker(f: &mut Frame, app: &App, area: Rect) {
+    let v = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Length(1), Constraint::Min(3)])
+        .split(area);
+
+    let status = if app.racing {
+        format!("⏳ {} — {} languages found", app.stream_status, app.available_languages.len())
+    } else {
+        format!("{} languages available", app.available_languages.len())
+    };
+    f.render_widget(
+        Paragraph::new(status).style(Style::default().fg(ACCENT)),
+        v[0],
+    );
+
+    let items: Vec<ListItem> = app
+        .available_languages
+        .iter()
+        .enumerate()
+        .map(|(i, lang)| {
+            let marker = if i == app.language_selected { "> " } else { "  " };
+            let count = app.streams.iter().filter(|s| s.inferred_language() == *lang).count();
+            ListItem::new(format!("{}{} ({} streams)", marker, lang, count))
+        })
+        .collect();
+    let mut state = ListState::default();
+    state.select(Some(app.language_selected));
+    let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" select language "));
+    f.render_stateful_widget(list, v[1], &mut state);
+}
+
+fn quality_picker(f: &mut Frame, app: &App, area: Rect) {
+    let v = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Length(1), Constraint::Min(3)])
+        .split(area);
+
+    let lang = app.selected_language.as_deref().unwrap_or("Unknown");
+    let status = format!("Language: {} — {} qualities available", lang, app.available_qualities.len());
+    f.render_widget(
+        Paragraph::new(status).style(Style::default().fg(ACCENT)),
+        v[0],
+    );
+
+    let items: Vec<ListItem> = app
+        .available_qualities
+        .iter()
+        .enumerate()
+        .map(|(i, q)| {
+            let marker = if i == app.quality_selected { "> " } else { "  " };
+            let count = app.streams.iter()
+                .filter(|s| {
+                    s.inferred_language() == lang
+                        && (s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == *q)
+                })
+                .count();
+            ListItem::new(format!("{}{} ({} streams)", marker, q, count))
+        })
+        .collect();
+    let mut state = ListState::default();
+    state.select(Some(app.quality_selected));
+    let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" select quality "));
+    f.render_stateful_widget(list, v[1], &mut state);
+}
+
 fn stream_picker(f: &mut Frame, app: &App, area: Rect) {
     let v = Layout::default()
         .direction(Direction::Vertical)
@@ -260,8 +330,19 @@ fn stream_picker(f: &mut Frame, app: &App, area: Rect) {
         v[0],
     );
 
-    let items: Vec<ListItem> = app
-        .streams
+    // Filter streams by selected language and quality
+    let lang = app.selected_language.as_deref().unwrap_or("Unknown");
+    let quality = app.selected_quality.as_deref();
+    let filtered: Vec<_> = app.streams.iter()
+        .filter(|s| {
+            s.inferred_language() == lang
+                && quality.map(|q| {
+                    s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == q
+                }).unwrap_or(true)
+        })
+        .collect();
+
+    let items: Vec<ListItem> = filtered
         .iter()
         .enumerate()
         .map(|(i, s)| {

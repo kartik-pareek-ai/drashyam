@@ -194,6 +194,7 @@ async fn selftest() -> Result<()> {
         .collect(),
         seeders: None,
         size_bytes: None,
+        language: None,
         subtitles: Vec::new(),
     };
     let req = player::PlayRequest {
@@ -270,6 +271,7 @@ async fn uitest() -> Result<()> {
             headers: Default::default(),
             seeders: None,
             size_bytes: None,
+            language: Some("English".into()),
             subtitles: vec![],
         },
         types::StreamCandidate {
@@ -280,6 +282,7 @@ async fn uitest() -> Result<()> {
             headers: Default::default(),
             seeders: Some(50),
             size_bytes: None,
+            language: Some("Unknown".into()),
             subtitles: vec![],
         },
     ];
@@ -320,6 +323,8 @@ async fn uitest() -> Result<()> {
         Screen::Search,
         Screen::Favorites,
         Screen::Details,
+        Screen::LanguagePicker,
+        Screen::QualityPicker,
         Screen::StreamPicker,
         Screen::SubtitlePicker,
         Screen::PlayerSelect,
@@ -355,7 +360,6 @@ async fn uitest() -> Result<()> {
     println!("  details: {}", app.current_meta.as_ref().unwrap().name);
 
     handle_key(&mut app, key(KeyCode::Enter)).await; // start stream race
-    assert_eq!(app.screen, Screen::StreamPicker);
     tokio::time::sleep(std::time::Duration::from_secs(15)).await;
     app.poll_messages();
     term.draw(|f| ui::render(f, &mut app))?;
@@ -367,8 +371,34 @@ async fn uitest() -> Result<()> {
         app.current_meta.as_ref().and_then(|m| m.moviedb_id)
     );
 
+    // Language selection (MovieBox-style hierarchy)
+    if app.screen == Screen::LanguagePicker && !app.available_languages.is_empty() {
+        println!("  languages: {:?}", app.available_languages);
+        handle_key(&mut app, key(KeyCode::Enter)).await; // select first language
+        assert_eq!(app.screen, Screen::QualityPicker, "should move to quality picker");
+        println!("  qualities: {:?}", app.available_qualities);
+        if !app.available_qualities.is_empty() {
+            handle_key(&mut app, key(KeyCode::Enter)).await; // select first quality
+            assert_eq!(app.screen, Screen::StreamPicker, "should move to stream picker");
+        }
+    } else {
+        // Fallback: if no languages extracted, go directly to stream picker
+        app.screen = Screen::StreamPicker;
+    }
+
     // Magnet guardrail: select the magnet stream, Enter must NOT proceed.
-    if let Some(mi) = app.streams.iter().position(|s| !s.is_direct_http()) {
+    let lang = app.selected_language.as_deref().unwrap_or("Unknown");
+    let quality = app.selected_quality.as_deref();
+    let filtered: Vec<_> = app.streams.iter()
+        .filter(|s| {
+            s.inferred_language() == lang
+                && quality.map(|q| {
+                    s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == q
+                }).unwrap_or(true)
+        })
+        .cloned()
+        .collect();
+    if let Some(mi) = filtered.iter().position(|s| !s.is_direct_http()) {
         app.stream_selected = mi;
         app.screen = Screen::StreamPicker;
         handle_key(&mut app, key(KeyCode::Enter)).await;
@@ -381,7 +411,7 @@ async fn uitest() -> Result<()> {
     }
 
     // Direct http stream → subtitle picker.
-    if let Some(di) = app.streams.iter().position(|s| s.is_direct_http()) {
+    if let Some(di) = filtered.iter().position(|s| s.is_direct_http()) {
         app.stream_selected = di;
         app.screen = Screen::StreamPicker;
         handle_key(&mut app, key(KeyCode::Enter)).await;
@@ -432,6 +462,8 @@ async fn handle_key(app: &mut App, key: KeyEvent) {
         Screen::Search => search_keys(app, key).await,
         Screen::Favorites => favorites_keys(app, key).await,
         Screen::Details => details_keys(app, key).await,
+        Screen::LanguagePicker => language_keys(app, key).await,
+        Screen::QualityPicker => quality_keys(app, key).await,
         Screen::StreamPicker => stream_keys(app, key).await,
         Screen::SubtitlePicker => sub_keys(app, key).await,
         Screen::Downloads | Screen::Settings => {
@@ -671,6 +703,12 @@ fn start_stream_race(app: &mut App) {
     app.stream_selected = 0;
     app.racing = true;
     app.stream_status = "querying providers…".into();
+    app.available_languages.clear();
+    app.selected_language = None;
+    app.language_selected = 0;
+    app.available_qualities.clear();
+    app.selected_quality = None;
+    app.quality_selected = 0;
 
     let ctx = app.ctx.clone();
     let cfg = app.providers_cfg.clone();
@@ -691,22 +729,110 @@ fn start_stream_race(app: &mut App) {
     });
 }
 
+async fn language_keys(app: &mut App, key: KeyEvent) {
+    match key.code {
+        KeyCode::Esc => {
+            app.screen = Screen::Details;
+        }
+        KeyCode::Up => app.language_selected = app.language_selected.saturating_sub(1),
+        KeyCode::Down => {
+            if app.language_selected + 1 < app.available_languages.len() {
+                app.language_selected += 1;
+            }
+        }
+        KeyCode::Enter => {
+            if let Some(lang) = app.available_languages.get(app.language_selected).cloned() {
+                app.selected_language = Some(lang);
+                // Extract qualities for this language
+                let lang = app.selected_language.as_deref().unwrap();
+                let mut qualities: Vec<String> = app.streams.iter()
+                    .filter(|s| s.inferred_language() == lang)
+                    .map(|s| s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()))
+                    .collect();
+                qualities.sort();
+                qualities.dedup();
+                // Sort by quality rank (2160p > 1080p > 720p > 480p > 360p)
+                qualities.sort_by_key(|q| match q.as_str() {
+                    "2160p" => 0,
+                    "1080p" => 1,
+                    "720p" => 2,
+                    "480p" => 3,
+                    "360p" => 4,
+                    "4K" => 0,
+                    "8K" => 0,
+                    _ => 5,
+                });
+                app.available_qualities = qualities;
+                app.quality_selected = 0;
+                app.selected_quality = None;
+                app.screen = Screen::QualityPicker;
+            }
+        }
+        _ => {}
+    }
+}
+
+async fn quality_keys(app: &mut App, key: KeyEvent) {
+    match key.code {
+        KeyCode::Esc => {
+            app.screen = Screen::LanguagePicker;
+        }
+        KeyCode::Up => app.quality_selected = app.quality_selected.saturating_sub(1),
+        KeyCode::Down => {
+            if app.quality_selected + 1 < app.available_qualities.len() {
+                app.quality_selected += 1;
+            }
+        }
+        KeyCode::Enter => {
+            if let Some(q) = app.available_qualities.get(app.quality_selected).cloned() {
+                app.selected_quality = Some(q);
+                app.stream_selected = 0;
+                app.screen = Screen::StreamPicker;
+            }
+        }
+        _ => {}
+    }
+}
+
 async fn stream_keys(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Esc => {
             app.racing = false;
-            app.screen = Screen::Details;
+            app.screen = Screen::QualityPicker;
         }
         KeyCode::Up => app.stream_selected = app.stream_selected.saturating_sub(1),
         KeyCode::Down => {
-            if app.stream_selected + 1 < app.streams.len() {
+            // Count filtered streams for navigation
+            let lang = app.selected_language.as_deref().unwrap_or("Unknown");
+            let quality = app.selected_quality.as_deref();
+            let filtered_count = app.streams.iter()
+                .filter(|s| {
+                    s.inferred_language() == lang
+                        && quality.map(|q| {
+                            s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == q
+                        }).unwrap_or(true)
+                })
+                .count();
+            if app.stream_selected + 1 < filtered_count {
                 app.stream_selected += 1;
             }
         }
         KeyCode::Enter => {
-            if let Some(stream) = app.streams.get(app.stream_selected).cloned() {
+            // Get filtered stream at selected index
+            let lang = app.selected_language.as_deref().unwrap_or("Unknown");
+            let quality = app.selected_quality.as_deref();
+            let filtered: Vec<_> = app.streams.iter()
+                .filter(|s| {
+                    s.inferred_language() == lang
+                        && quality.map(|q| {
+                            s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == q
+                        }).unwrap_or(true)
+                })
+                .cloned()
+                .collect();
+            if let Some(stream) = filtered.get(app.stream_selected) {
                 if !stream.is_direct_http() {
-                    handle_indirect_stream(app, stream).await;
+                    handle_indirect_stream(app, stream.clone()).await;
                     return;
                 }
                 // Go to subtitle picker.
@@ -714,7 +840,7 @@ async fn stream_keys(app: &mut App, key: KeyEvent) {
                 app.screen = Screen::SubtitlePicker;
                 app.subtitle_selected = 0;
                 app.subs_loading = true;
-                load_subtitles(app, stream);
+                load_subtitles(app, stream.clone());
             }
         }
         _ => {}

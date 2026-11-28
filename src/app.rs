@@ -14,6 +14,8 @@ pub enum Screen {
     Search,
     Favorites,
     Details,
+    LanguagePicker,
+    QualityPicker,
     StreamPicker,
     SubtitlePicker,
     Downloads,
@@ -68,6 +70,13 @@ pub struct App {
     pub stream_status: String,
     pub stream_selected: usize,
     pub racing: bool,
+    // Language/Quality selection (MovieBox-style hierarchy)
+    pub available_languages: Vec<String>,
+    pub selected_language: Option<String>,
+    pub language_selected: usize,
+    pub available_qualities: Vec<String>,
+    pub selected_quality: Option<String>,
+    pub quality_selected: usize,
 
     // Subtitles
     pub subtitle_tracks: Vec<SubtitleTrack>,
@@ -138,6 +147,12 @@ impl App {
             stream_status: String::new(),
             stream_selected: 0,
             racing: false,
+            available_languages: Vec::new(),
+            selected_language: None,
+            language_selected: 0,
+            available_qualities: Vec::new(),
+            selected_quality: None,
+            quality_selected: 0,
             subtitle_tracks: Vec::new(),
             subtitle_selected: 0,
             subs_loading: false,
@@ -309,6 +324,18 @@ impl App {
                 self.stream_status = format!("{} streams found", total);
                 if self.streams.is_empty() {
                     self.stream_status = "no streams found".into();
+                } else {
+                    // Extract unique languages and move to LanguagePicker
+                    let mut languages: Vec<String> = self.streams.iter()
+                        .map(|s| s.inferred_language())
+                        .collect();
+                    languages.sort();
+                    languages.dedup();
+                    // Put "Unknown" last
+                    languages.sort_by_key(|l| if l == "Unknown" { 1 } else { 0 });
+                    self.available_languages = languages;
+                    self.language_selected = 0;
+                    self.screen = Screen::LanguagePicker;
                 }
             }
         }
