@@ -1,0 +1,57 @@
+name: Upstream Sync Check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check-upstream:
+    name: Check upstream MovieBox-Tui
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Detect upstream changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          UPSTREAM="mesamirh/MovieBox-Tui"
+
+          TAG=$(gh api "repos/$UPSTREAM/releases/latest" --jq '.tag_name' 2>/dev/null || echo "none")
+          COMMIT=$(gh api "repos/$UPSTREAM/commits?per_page=1" --jq '.[0]' 2>/dev/null || echo "")
+          SHA=$(printf '%s' "$COMMIT" | jq -r '.sha // "unknown"' 2>/dev/null || echo "unknown")
+          MSG=$(printf '%s' "$COMMIT" | jq -r '.commit.message // ""' 2>/dev/null | head -1 || true)
+          CURRENT="${TAG}|${SHA}"
+
+          LAST=$(gh variable get UPSTREAM_LAST_SEEN 2>/dev/null || true)
+
+          if [ "$CURRENT" = "$LAST" ]; then
+            echo "Upstream unchanged (${CURRENT})"
+            exit 0
+          fi
+
+          OLD_SHA="${LAST##*|}"
+          COMPARE_URL="https://github.com/$UPSTREAM/compare/${OLD_SHA}...HEAD"
+          if [ -z "$OLD_SHA" ] || [ "$OLD_SHA" = "unknown" ]; then
+            COMPARE_URL="https://github.com/$UPSTREAM/commits/main"
+          fi
+
+          BODY=$(printf 'Upstream `%s` has new activity.\n\n- Latest release: `%s`\n- Latest commit: `%s` — %s\n- Changes: %s\n\nNext step: pull the updated provider code into drashyam and re-apply branding.\n' \
+            "$UPSTREAM" "$TAG" "${SHA:0:7}" "$MSG" "$COMPARE_URL")
+          TITLE="Upstream MovieBox-Tui update available: ${TAG}"
+
+          EXISTING=$(gh issue list --state open --search "Upstream MovieBox-Tui update available in:title" --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+            echo "Commented on existing issue #$EXISTING"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+            echo "Opened new issue"
+          fi
+
+          gh variable set UPSTREAM_LAST_SEEN --body "$CURRENT"
+          echo "Recorded baseline: $CURRENT"
