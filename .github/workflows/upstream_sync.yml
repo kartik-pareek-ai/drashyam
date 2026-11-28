@@ -13,45 +13,50 @@ jobs:
     name: Check upstream MovieBox-Tui
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Detect upstream changes
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           UPSTREAM="mesamirh/MovieBox-Tui"
+          SEARCH="Upstream MovieBox-Tui update available in:title"
 
           TAG=$(gh api "repos/$UPSTREAM/releases/latest" --jq '.tag_name' 2>/dev/null || echo "none")
-          COMMIT=$(gh api "repos/$UPSTREAM/commits?per_page=1" --jq '.[0]' 2>/dev/null || echo "")
-          SHA=$(printf '%s' "$COMMIT" | jq -r '.sha // "unknown"' 2>/dev/null || echo "unknown")
-          MSG=$(printf '%s' "$COMMIT" | jq -r '.commit.message // ""' 2>/dev/null | head -1 || true)
+          COMMIT=$(gh api "repos/$UPSTREAM/commits?per_page=1" --jq '.[0]' 2>/dev/null || echo "{}")
+          SHA=$(printf '%s' "$COMMIT" | jq -r '.sha // "unknown"')
+          MSG=$(printf '%s' "$COMMIT" | jq -r '.commit.message // ""' | head -1)
           CURRENT="${TAG}|${SHA}"
 
-          LAST=$(gh variable get UPSTREAM_LAST_SEEN 2>/dev/null || true)
+          NUM=$(gh issue list --state open --search "$SEARCH" --json number --jq '.[0].number' 2>/dev/null || true)
+          STATE=""
+          if [ -n "$NUM" ]; then
+            ISSUE_BODY=$(gh issue view "$NUM" --json body --jq '.body')
+            STATE=$(printf '%s' "$ISSUE_BODY" | grep -o 'upstream-state:[^ <]*' | head -1 | cut -d: -f2 || true)
+          fi
 
-          if [ "$CURRENT" = "$LAST" ]; then
+          if [ "$STATE" = "$CURRENT" ]; then
             echo "Upstream unchanged (${CURRENT})"
             exit 0
           fi
 
-          OLD_SHA="${LAST##*|}"
-          COMPARE_URL="https://github.com/$UPSTREAM/compare/${OLD_SHA}...HEAD"
+          OLD_SHA="${STATE##*|}"
           if [ -z "$OLD_SHA" ] || [ "$OLD_SHA" = "unknown" ]; then
             COMPARE_URL="https://github.com/$UPSTREAM/commits/main"
+          else
+            COMPARE_URL="https://github.com/$UPSTREAM/compare/${OLD_SHA}...HEAD"
           fi
 
-          BODY=$(printf 'Upstream `%s` has new activity.\n\n- Latest release: `%s`\n- Latest commit: `%s` — %s\n- Changes: %s\n\nNext step: pull the updated provider code into drashyam and re-apply branding.\n' \
-            "$UPSTREAM" "$TAG" "${SHA:0:7}" "$MSG" "$COMPARE_URL")
+          REPORT=$(printf 'Upstream `%s` has new activity.\n\n- Latest release: `%s`\n- Latest commit: `%s` — %s\n- Changes: %s\n\nNext step: pull the updated provider code into drashyam and re-apply branding.\n\n<!-- upstream-state:%s -->' \
+            "$UPSTREAM" "$TAG" "${SHA:0:7}" "$MSG" "$COMPARE_URL" "$CURRENT")
           TITLE="Upstream MovieBox-Tui update available: ${TAG}"
 
-          EXISTING=$(gh issue list --state open --search "Upstream MovieBox-Tui update available in:title" --json number --jq '.[0].number' 2>/dev/null || true)
-          if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --body "$BODY"
-            echo "Commented on existing issue #$EXISTING"
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --body "$(printf 'Update detected: `%s` is now `%s`.\n\n%s' "$STATE" "$CURRENT" "$COMPARE_URL")"
+            gh issue edit "$NUM" --title "$TITLE" --body "$REPORT"
+            echo "Updated existing issue #$NUM"
           else
-            gh issue create --title "$TITLE" --body "$BODY"
+            gh issue create --title "$TITLE" --body "$REPORT"
             echo "Opened new issue"
           fi
-
-          gh variable set UPSTREAM_LAST_SEEN --body "$CURRENT"
-          echo "Recorded baseline: $CURRENT"
