@@ -1,5 +1,5 @@
 use base64::Engine;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use md5::Md5;
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -22,14 +22,14 @@ fn build_tag_stamp(ts_ms: u64, rand_part: u32) -> String {
 
 fn build_tag_for_cert(ts_ms: u64, rand_part: u32, cert_sha256_hex: &str) -> String {
     let stamp = build_tag_stamp(ts_ms, rand_part);
-    let hash = md5_hex_bytes(
+    let hash = crate::cache::md5_hex_bytes(
         format!("{}{}{}", cert_sha256_hex, BUILD_TAG_SALT, stamp).as_bytes(),
     );
     format!("{}.{}", stamp, hash)
 }
 
 pub fn generate_x_client_build(ts_ms: u64) -> String {
-    use rand::Rng;
+    use rand::RngExt;
     let mut rng = rand::rng();
     build_tag_for_cert(ts_ms, rng.random_range(0..1000), STOCK_CERT_SHA256)
 }
@@ -65,7 +65,7 @@ fn insert_header(
 pub fn generate_x_client_token(ts: u64) -> String {
     let ts_str = ts.to_string();
     let reversed_ts: String = ts_str.chars().rev().collect();
-    let hash_val = md5_hex_bytes(reversed_ts.as_bytes());
+    let hash_val = crate::cache::md5_hex_bytes(reversed_ts.as_bytes());
     format!("{},{}", ts_str, hash_val)
 }
 
@@ -123,7 +123,7 @@ pub fn build_canonical_string(
         } else {
             bytes
         };
-        (md5_hex_bytes(truncated), len.to_string())
+        (crate::cache::md5_hex_bytes(truncated), len.to_string())
     } else {
         (String::new(), String::new())
     };
@@ -224,7 +224,7 @@ pub fn build_signed_headers(
 }
 
 pub(crate) fn generate_client_info_and_ua() -> (String, String) {
-    use rand::Rng;
+    use rand::RngExt;
     let mut rng = rand::rng();
 
     let android_versions = [
@@ -275,7 +275,7 @@ pub(crate) fn generate_client_info_and_ua() -> (String, String) {
 }
 
 fn random_hex(len: usize) -> String {
-    use rand::Rng;
+    use rand::RngExt;
     let mut rng = rand::rng();
     (0..len)
         .map(|_| format!("{:x}", rng.random_range(0..16)))
@@ -294,7 +294,7 @@ fn random_uuid() -> String {
 }
 
 pub(crate) fn random_spoofed_ip() -> String {
-    use rand::Rng;
+    use rand::RngExt;
     let mut rng = rand::rng();
 
     let prefixes: &[&str] = &[
@@ -307,8 +307,139 @@ pub(crate) fn random_spoofed_ip() -> String {
     format!("{}.{}.{}", prefix, c, d)
 }
 
-fn md5_hex_bytes(bytes: &[u8]) -> String {
-    use md5::Digest;
-    let digest = md5::Md5::digest(bytes);
-    digest.iter().map(|b| format!("{:02x}", b)).collect()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sorted_query_string() {
+        let url = "https://api.example.com/endpoint?b=2&a=1&c=3";
+        assert_eq!(sorted_query_string(url), "a=1&b=2&c=3");
+
+        let no_query = "https://api.example.com/endpoint";
+        assert_eq!(sorted_query_string(no_query), "");
+    }
+
+    #[test]
+    fn test_generate_x_client_token() {
+        let token = generate_x_client_token(1700000000000);
+        let parts: Vec<&str> = token.split(',').collect();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0], "1700000000000");
+        assert_eq!(parts[1].len(), 32);
+    }
+
+    #[test]
+    fn test_generate_x_tr_signature() {
+        let sig = generate_x_tr_signature(
+            "GET",
+            Some("application/json"),
+            Some("application/json"),
+            "https://api.example.com/path?tab=1&page=2",
+            None,
+            1700000000000,
+        );
+        let parts: Vec<&str> = sig.split('|').collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0], "1700000000000");
+        assert_eq!(parts[1], "2");
+        assert!(!parts[2].is_empty());
+    }
+
+    #[test]
+    fn test_generate_client_info_and_ua() {
+        let (ua, client_info) = generate_client_info_and_ua();
+        assert!(ua.contains("com.community.oneroom/500201"));
+        assert!(ua.contains("Cronet/135.0.7012.3"));
+
+        let parsed: serde_json::Value =
+            serde_json::from_str(&client_info).expect("valid JSON client_info");
+        assert_eq!(parsed["version_name"], "4.0.01.0813.03");
+        assert_eq!(parsed["package_name"], "com.community.oneroom");
+        let code = parsed["version_code"]
+            .as_i64()
+            .expect("version_code is number");
+        assert!((50020117..=50020121).contains(&code));
+        assert_eq!(parsed["sp_code"], "40401");
+        assert_eq!(parsed["X-Play-Mode"], "2");
+    }
+
+    fn test_cert_hex() -> String {
+        use sha2::Digest;
+        sha2::Sha256::digest(b"stock-certificate")
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect()
+    }
+
+    #[test]
+    fn test_build_tag_matches_published_vectors() {
+        assert_eq!(
+            build_tag_for_cert(1700000000123, 45, &test_cert_hex()),
+            "170000000012300045.1a8f8b991f95799fba169a8a7f889ebc"
+        );
+        assert_eq!(
+            build_tag_for_cert(1700000000007, 7, &test_cert_hex()),
+            "17000000000070007.d1c4e3525f7a8bf894ffdb6fcda377b2"
+        );
+    }
+
+    #[test]
+    fn test_generate_x_client_build_format() {
+        let tag = generate_x_client_build(1700000000123);
+        let (stamp, hash) = tag.split_once('.').expect("tag has stamp.hash shape");
+        assert!((17..=19).contains(&stamp.len()));
+        assert!(stamp.chars().all(|c| c.is_ascii_digit()));
+        assert!(stamp.starts_with("1700000000123"));
+        assert_eq!(hash.len(), 32);
+        assert!(
+            hash.chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
+    }
+
+    #[test]
+    fn test_client_info_with_build_tag_inserts_and_replaces() {
+        let tagged = client_info_with_build_tag(r#"{"device_id":"d1"}"#, "stamp.hash");
+        let parsed: serde_json::Value = serde_json::from_str(&tagged).expect("valid JSON");
+        assert_eq!(parsed["device_id"], "d1");
+        assert_eq!(parsed["X-Client-Build"], "stamp.hash");
+
+        let replaced = client_info_with_build_tag(&tagged, "new.tag");
+        let parsed: serde_json::Value = serde_json::from_str(&replaced).expect("valid JSON");
+        assert_eq!(parsed["X-Client-Build"], "new.tag");
+
+        assert_eq!(
+            client_info_with_build_tag("not json", "stamp.hash"),
+            "not json"
+        );
+    }
+
+    #[test]
+    fn test_build_signed_headers_include_build_tag() {
+        let (_, client_info) = generate_client_info_and_ua();
+        let headers = build_signed_headers(
+            "GET",
+            "https://api.example.com/path",
+            None,
+            None,
+            "ua",
+            &client_info,
+            "1.2.3.4",
+        );
+        let tag = headers
+            .get("x-client-build")
+            .and_then(|v| v.to_str().ok())
+            .expect("x-client-build header present");
+        let (stamp, hash) = tag.split_once('.').expect("tag shape");
+        assert!((17..=19).contains(&stamp.len()));
+        assert_eq!(hash.len(), 32);
+
+        let info = headers
+            .get("x-client-info")
+            .and_then(|v| v.to_str().ok())
+            .expect("x-client-info header present");
+        let parsed: serde_json::Value = serde_json::from_str(info).expect("valid JSON");
+        assert_eq!(parsed["X-Client-Build"], tag);
+    }
 }
