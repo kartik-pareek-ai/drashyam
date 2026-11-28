@@ -1,0 +1,71 @@
+name: Upstream Sync Check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check-upstream:
+    name: Check upstream MovieBox-Tui
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Detect upstream changes
+        run: |
+          set -euo pipefail
+          UPSTREAM="mesamirh/MovieBox-Tui"
+          SEARCH="Upstream MovieBox-Tui update available in:title"
+
+          TAG=$(gh api "repos/$UPSTREAM/releases/latest" --jq '.tag_name' 2>/dev/null || echo "none")
+          COMMIT=$(gh api "repos/$UPSTREAM/commits?per_page=1" --jq '.[0]' 2>/dev/null || echo "{}")
+          SHA=$(printf '%s' "$COMMIT" | jq -r '.sha // "unknown"')
+          MSG=$(printf '%s' "$COMMIT" | jq -r '(.commit.message // "") | split("\n")[0]')
+          CURRENT="${TAG}|${SHA}"
+
+          MATCH=$(gh issue list --state all --search "$SEARCH" --json number,state --jq '.[0] | "\(.number) \(.state)"' 2>/dev/null || true)
+          NUM="${MATCH%% *}"
+          ISSUE_STATE="${MATCH##* }"
+          OURS=""
+          STATE=""
+          if [ -n "$NUM" ] && [ "$NUM" != "null" ]; then
+            ISSUE_BODY=$(gh issue view "$NUM" --json body --jq '.body')
+            if printf '%s' "$ISSUE_BODY" | grep -q 'upstream-state:'; then
+              OURS=1
+              STATE=$(printf '%s' "$ISSUE_BODY" | grep -o 'upstream-state:[^ <]*' | head -1 | cut -d: -f2 || true)
+            fi
+          fi
+
+          if [ "$STATE" = "$CURRENT" ]; then
+            echo "Upstream unchanged (${CURRENT})"
+            exit 0
+          fi
+
+          OLD_SHA="${STATE##*|}"
+          if [ -z "$OLD_SHA" ] || [ "$OLD_SHA" = "unknown" ]; then
+            COMPARE_URL="https://github.com/$UPSTREAM/commits/main"
+          else
+            COMPARE_URL="https://github.com/$UPSTREAM/compare/${OLD_SHA}...${SHA}"
+          fi
+
+          REPORT=$(printf 'Upstream `%s` has new activity.\n\n- Latest release: `%s`\n- Latest commit: `%s` — %s\n- Changes: %s\n\nNext step: pull the updated provider code into drashyam and re-apply branding.\n' \
+            "$UPSTREAM" "$TAG" "${SHA:0:7}" "$MSG" "$COMPARE_URL")
+          STATE_MARKER="<!-- upstream-state:${CURRENT} -->"
+          TITLE="Upstream MovieBox-Tui update available: ${TAG}"
+
+          if [ -n "$NUM" ] && [ "$NUM" != "null" ] && [ "$ISSUE_STATE" = "OPEN" ] && [ "$OURS" = "1" ]; then
+            CLEAN_BODY=$(printf '%s' "$ISSUE_BODY" | grep -v 'upstream-state:' || true)
+            NEW_BODY="${CLEAN_BODY}"$'\n\n---\n\n'"${REPORT}"$'\n\n'"${STATE_MARKER}"
+            gh issue comment "$NUM" --body "$(printf 'Update detected: `%s` is now `%s`.\n\n%s' "$STATE" "$CURRENT" "$COMPARE_URL")"
+            gh issue edit "$NUM" --title "$TITLE" --body "$NEW_BODY"
+            echo "Updated existing issue #$NUM"
+          else
+            gh issue create --title "$TITLE" --body "${REPORT}"$'\n\n'"${STATE_MARKER}"
+            echo "Opened new issue"
+          fi
