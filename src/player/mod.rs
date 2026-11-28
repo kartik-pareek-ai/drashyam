@@ -263,7 +263,7 @@ pub fn build_command(player: &DetectedPlayer, req: &PlayRequest) -> Command {
                 cmd.arg(format!("--start={:.0}", t));
             }
             if let Some(tr) = &req.tracker {
-                add_tracker_args(&mut cmd, "", tr);
+                add_tracker_args(&mut cmd, "--", tr);
             }
             cmd.arg(&req.stream.url);
         }

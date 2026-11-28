@@ -4,6 +4,7 @@
 mod app;
 mod downloader;
 mod player;
+mod proxy;
 mod providers;
 mod storage;
 mod subtitles;
@@ -474,6 +475,7 @@ async fn home_keys(app: &mut App, key: KeyEvent) {
             2 => app.screen = Screen::Downloads,
             _ => app.screen = Screen::Settings,
         },
+        KeyCode::Char('/') | KeyCode::Char('s') => app.screen = Screen::Search,
         _ => {}
     }
 }
@@ -825,6 +827,27 @@ async fn player_keys(app: &mut App, key: KeyEvent) {
     }
 }
 
+/// Whether playback should go through the localhost header-injection proxy.
+/// mpv/IINA express all headers natively; VLC cannot send Origin or arbitrary
+/// headers, and DASH manifests benefit from host-scoped injection for every
+/// player (MovieBox-Tui uses the same rule).
+fn proxy_needed(kind: &player::PlayerKind, stream: &crate::types::StreamCandidate) -> bool {
+    if proxy::is_dash_url(&stream.url) {
+        return true;
+    }
+    if *kind != player::PlayerKind::Vlc || stream.headers.is_empty() {
+        return false;
+    }
+    // VLC flags cover Referer/User-Agent/Cookie — anything else (Origin,
+    // custom headers) requires the proxy.
+    stream.headers.keys().any(|k| {
+        !matches!(
+            k.to_lowercase().as_str(),
+            "referer" | "referrer" | "user-agent" | "user_agent" | "cookie"
+        )
+    })
+}
+
 async fn launch_player(app: &mut App, player: player::DetectedPlayer) {
     let stream = match app.streams.get(app.stream_selected).cloned() {
         Some(s) => s,
@@ -879,6 +902,21 @@ async fn launch_player(app: &mut App, player: player::DetectedPlayer) {
             &title,
             start_at.unwrap_or(0.0) as u64,
         );
+    }
+
+    // Route through the localhost proxy when the player can't express the
+    // stream's headers (VLC has no generic header flag) or for DASH manifests
+    // whose segments need host-scoped header injection.
+    let mut stream = stream;
+    if proxy_needed(&player.kind, &stream) {
+        if let Some((handle, local)) = proxy::proxied_url(&stream.url, &stream.headers).await {
+            stream.url = local;
+            stream.headers.clear(); // proxy injects them upstream, scoped per-host
+            // Player is detached and long-running; the proxy's idle watchdog
+            // retires it, so intentionally leak the handle (aborts on drop).
+            std::mem::forget(handle);
+            app.status_msg = "streaming via local header proxy".into();
+        }
     }
 
     let req = player::PlayRequest {

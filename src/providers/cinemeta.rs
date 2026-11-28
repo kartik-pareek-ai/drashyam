@@ -67,7 +67,8 @@ impl Cinemeta {
     }
 }
 
-/// Search across both movies and series concurrently.
+/// Search across both movies and series concurrently. Fails only when BOTH
+/// kinds error — a single-kind outage still yields partial results.
 pub async fn search_all(
     cinemeta: &Cinemeta,
     query: &str,
@@ -78,8 +79,17 @@ pub async fn search_all(
         cinemeta.search("series", query, limit_per_kind),
     );
     let mut out = Vec::new();
-    if let Ok(m) = movies { out.extend(m); }
-    if let Ok(s) = series { out.extend(s); }
+    match (movies, series) {
+        (Ok(m), Ok(s)) => {
+            out.extend(m);
+            out.extend(s);
+        }
+        (Ok(m), Err(_)) => out.extend(m),
+        (Err(_), Ok(s)) => out.extend(s),
+        (Err(me), Err(se)) => {
+            return Err(anyhow::anyhow!("cinemeta unreachable: {me:#} / {se:#}"));
+        }
+    }
     // Stable interleave-free ordering: movies then series; cap total.
     out.truncate(limit_per_kind * 2);
     Ok(out)
@@ -135,7 +145,11 @@ fn parse_meta(v: &Value) -> Option<Meta> {
         poster: v.get("poster").and_then(|x| x.as_str()).map(String::from),
         background: v.get("background").and_then(|x| x.as_str()).map(String::from),
         description: v.get("description").and_then(|x| x.as_str()).map(String::from),
-        year: v.get("year").and_then(|x| x.as_str()).map(String::from),
+        year: v
+            .get("year")
+            .or_else(|| v.get("releaseInfo"))
+            .and_then(|x| x.as_str())
+            .map(String::from),
         imdb_id: v.get("imdb_id").and_then(|x| x.as_str()).map(String::from),
         moviedb_id: v
             .get("moviedb_id")

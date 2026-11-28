@@ -31,7 +31,9 @@
     {
       "name": "DahmerMovies",
       "enabled": false,
-      "media_types": ["movie"],
+      "media_types": [
+        "movie"
+      ],
       "url_template": "https://a.111477.xyz/movies/{query}%20({year})/",
       "method": "GET",
       "headers": {
@@ -50,7 +52,9 @@
     {
       "name": "DahmerMovies TV",
       "enabled": false,
-      "media_types": ["series"],
+      "media_types": [
+        "series"
+      ],
       "url_template": "https://a.111477.xyz/tvs/{query}/Season%20{season}/",
       "method": "GET",
       "headers": {
@@ -70,7 +74,9 @@
     {
       "name": "Vidzee EN",
       "enabled": true,
-      "media_types": ["movie"],
+      "media_types": [
+        "movie"
+      ],
       "url_template": "https://core.vidzee.wtf/streams/movie/{tmdb}?s=v6%3AEnglish",
       "method": "GET",
       "headers": {
@@ -78,7 +84,9 @@
         "Referer": "https://player.vidzee.wtf/",
         "Origin": "https://player.vidzee.wtf"
       },
-      "json_paths": ["url"],
+      "json_paths": [
+        "url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://player.vidzee.wtf/",
@@ -89,7 +97,9 @@
     {
       "name": "Vidzee Auto",
       "enabled": true,
-      "media_types": ["movie"],
+      "media_types": [
+        "movie"
+      ],
       "url_template": "https://core.vidzee.wtf/streams/movie/{tmdb}?s=dcloud",
       "method": "GET",
       "headers": {
@@ -97,7 +107,9 @@
         "Referer": "https://player.vidzee.wtf/",
         "Origin": "https://player.vidzee.wtf"
       },
-      "json_paths": ["url"],
+      "json_paths": [
+        "url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://player.vidzee.wtf/",
@@ -108,7 +120,9 @@
     {
       "name": "Vidzee TV EN",
       "enabled": true,
-      "media_types": ["series"],
+      "media_types": [
+        "series"
+      ],
       "url_template": "https://core.vidzee.wtf/streams/tv/{tmdb}/{season}/{episode}?s=v6%3AEnglish",
       "method": "GET",
       "headers": {
@@ -116,7 +130,9 @@
         "Referer": "https://player.vidzee.wtf/",
         "Origin": "https://player.vidzee.wtf"
       },
-      "json_paths": ["url"],
+      "json_paths": [
+        "url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://player.vidzee.wtf/",
@@ -127,7 +143,9 @@
     {
       "name": "Vidzee TV Auto",
       "enabled": true,
-      "media_types": ["series"],
+      "media_types": [
+        "series"
+      ],
       "url_template": "https://core.vidzee.wtf/streams/tv/{tmdb}/{season}/{episode}?s=dcloud",
       "method": "GET",
       "headers": {
@@ -135,7 +153,9 @@
         "Referer": "https://player.vidzee.wtf/",
         "Origin": "https://player.vidzee.wtf"
       },
-      "json_paths": ["url"],
+      "json_paths": [
+        "url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://player.vidzee.wtf/",
@@ -145,15 +165,19 @@
     },
     {
       "name": "VidPrime Helix",
-      "enabled": true,
-      "media_types": ["movie"],
+      "enabled": false,
+      "media_types": [
+        "movie"
+      ],
       "url_template": "https://vidprime.top/api/vidora/v1/movie/{tmdb}?source=x9pv",
       "method": "GET",
       "headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
       },
-      "json_paths": ["sources.*.url"],
+      "json_paths": [
+        "sources.*.url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
@@ -162,15 +186,19 @@
     },
     {
       "name": "VidPrime Zenith",
-      "enabled": true,
-      "media_types": ["movie"],
+      "enabled": false,
+      "media_types": [
+        "movie"
+      ],
       "url_template": "https://vidprime.top/api/vidora/v1/movie/{tmdb}?source=vjej",
       "method": "GET",
       "headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
       },
-      "json_paths": ["sources.*.url"],
+      "json_paths": [
+        "sources.*.url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
@@ -179,15 +207,19 @@
     },
     {
       "name": "VidPrime TV Helix",
-      "enabled": true,
-      "media_types": ["series"],
+      "enabled": false,
+      "media_types": [
+        "series"
+      ],
       "url_template": "https://vidprime.top/api/vidora/v1/tv/{tmdb}/{season}/{episode}?source=x9pv",
       "method": "GET",
       "headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
       },
-      "json_paths": ["sources.*.url"],
+      "json_paths": [
+        "sources.*.url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
@@ -196,15 +228,19 @@
     },
     {
       "name": "VidPrime TV Zenith",
-      "enabled": true,
-      "media_types": ["series"],
+      "enabled": false,
+      "media_types": [
+        "series"
+      ],
       "url_template": "https://vidprime.top/api/vidora/v1/tv/{tmdb}/{season}/{episode}?source=vjej",
       "method": "GET",
       "headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
       },
-      "json_paths": ["sources.*.url"],
+      "json_paths": [
+        "sources.*.url"
+      ],
       "stream_headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Referer": "https://vidprime.top/"
@@ -216,5 +252,9 @@
     "repo": "kartikkparik/drashyam",
     "check_on_start": true
   },
-  "player_preference": ["mpv", "vlc", "iina"]
+  "player_preference": [
+    "mpv",
+    "vlc",
+    "iina"
+  ]
 }
