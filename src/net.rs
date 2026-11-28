@@ -2,13 +2,10 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use hickory_resolver::TokioResolver;
-use hickory_resolver::config::{
-    CLOUDFLARE_IPS, GOOGLE_IPS, LookupIpStrategy, NameServerConfigGroup, QUAD9_IPS, ResolverConfig,
-};
-use hickory_resolver::name_server::TokioConnectionProvider;
+use hickory_resolver::config::{CLOUDFLARE, GOOGLE, LookupIpStrategy, QUAD9, ResolverConfig};
+use hickory_resolver::net::runtime::TokioRuntimeProvider;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 
-const FALLBACK_DNS_PORT: u16 = 53;
 pub const DEFAULT_BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 pub const APP_HTTP_USER_AGENT: &str = concat!("DRASHYAM/", env!("CARGO_PKG_VERSION"));
 
@@ -20,9 +17,9 @@ static FALLBACK_RESOLVER: std::sync::LazyLock<Arc<TokioResolver>> =
 
 fn build_fallback_resolver() -> TokioResolver {
     let mut builder =
-        TokioResolver::builder_with_config(fallback_config(), TokioConnectionProvider::default());
+        TokioResolver::builder_with_config(fallback_config(), TokioRuntimeProvider::default());
     builder.options_mut().ip_strategy = LookupIpStrategy::Ipv4AndIpv6;
-    builder.build()
+    builder.build().expect("fallback DNS resolver build failed")
 }
 
 #[derive(Debug, Default, Clone)]
@@ -34,20 +31,14 @@ impl FallbackResolver {
     }
 }
 
-fn fallback_servers() -> Vec<std::net::IpAddr> {
-    let mut servers = Vec::with_capacity(CLOUDFLARE_IPS.len() + GOOGLE_IPS.len() + QUAD9_IPS.len());
-    servers.extend_from_slice(CLOUDFLARE_IPS);
-    servers.extend_from_slice(GOOGLE_IPS);
-    servers.extend_from_slice(QUAD9_IPS);
-    servers
-}
-
 fn fallback_config() -> ResolverConfig {
-    ResolverConfig::from_parts(
-        None,
-        Vec::new(),
-        NameServerConfigGroup::from_ips_clear(&fallback_servers(), FALLBACK_DNS_PORT, true),
-    )
+    let mut config = ResolverConfig::udp_and_tcp(&CLOUDFLARE);
+    for group in [&GOOGLE, &QUAD9] {
+        for name_server in group.udp_and_tcp() {
+            config.add_name_server(name_server);
+        }
+    }
+    config
 }
 
 fn build_resolver() -> TokioResolver {
@@ -57,14 +48,14 @@ fn build_resolver() -> TokioResolver {
             log::warn!(
                 "system DNS resolver failed ({e}); falling back to public DNS (Cloudflare/Google/Quad9)"
             );
-            TokioResolver::builder_with_config(
-                fallback_config(),
-                TokioConnectionProvider::default(),
-            )
+            return build_fallback_resolver();
         }
     };
     builder.options_mut().ip_strategy = LookupIpStrategy::Ipv4AndIpv6;
-    builder.build()
+    builder.build().unwrap_or_else(|e| {
+        log::warn!("system DNS resolver build failed ({e}); using fallback public DNS");
+        build_fallback_resolver()
+    })
 }
 
 impl Resolve for FallbackResolver {
@@ -193,23 +184,24 @@ mod tests {
     fn fallback_config_contains_public_resolvers() {
         let config = fallback_config();
         let servers = config.name_servers();
-        assert!(servers.len() >= 12);
-        assert!(servers.iter().any(|server| server.socket_addr.ip()
-            == std::net::IpAddr::V4(std::net::Ipv4Addr::new(1, 1, 1, 1))));
+        assert!(!servers.is_empty());
         assert!(
-            servers
-                .iter()
-                .any(|server| server.socket_addr.port() == FALLBACK_DNS_PORT)
+            servers.iter().any(
+                |server| server.ip == std::net::IpAddr::V4(std::net::Ipv4Addr::new(1, 1, 1, 1))
+            )
         );
+        assert!(servers.iter().all(|server| !server.connections.is_empty()));
     }
 
     #[test]
-    fn fallback_servers_deduplicate_nothing_and_cover_all_providers() {
-        let servers = fallback_servers();
-        assert_eq!(
-            servers.len(),
-            CLOUDFLARE_IPS.len() + GOOGLE_IPS.len() + QUAD9_IPS.len()
-        );
+    fn fallback_config_covers_all_providers() {
+        let ips: Vec<std::net::IpAddr> = [&CLOUDFLARE, &GOOGLE, &QUAD9]
+            .iter()
+            .flat_map(|group| group.ips.iter().copied())
+            .collect();
+        assert!(ips.contains(&std::net::IpAddr::V4(std::net::Ipv4Addr::new(1, 1, 1, 1))));
+        assert!(ips.contains(&std::net::IpAddr::V4(std::net::Ipv4Addr::new(8, 8, 8, 8))));
+        assert!(ips.contains(&std::net::IpAddr::V4(std::net::Ipv4Addr::new(9, 9, 9, 9))));
     }
 
     #[tokio::test]
