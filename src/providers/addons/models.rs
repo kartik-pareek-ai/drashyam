@@ -481,6 +481,26 @@ impl InstalledAddon {
     }
 }
 
+/// Returns a subject id scoped to the enabled stream-addon configuration.
+///
+/// Cached addon stream results are keyed by this value, so releases fetched
+/// under one addon configuration can never be read back after the set of
+/// enabled stream addons changes. The fingerprint is order-independent and
+/// only covers addons that actually provide streams.
+pub fn stream_cache_subject_id(subject_id: &str, addons: &[InstalledAddon]) -> String {
+    let mut keys: Vec<&str> = addons
+        .iter()
+        .filter(|a| a.enabled && a.provides_stream)
+        .map(|a| a.manifest_url.as_str())
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    if keys.is_empty() {
+        return subject_id.to_string();
+    }
+    format!("{subject_id}\u{1f}{}", keys.join("|"))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AddonCatalogTarget {
     pub label: String,
@@ -586,4 +606,52 @@ pub fn curated_catalog_presets(addons: &[InstalledAddon]) -> Vec<AddonCatalogTar
 
     targets.truncate(6);
     targets
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stream_addon(url: &str, enabled: bool) -> InstalledAddon {
+        InstalledAddon {
+            manifest_url: url.to_string(),
+            name: url.to_string(),
+            version: None,
+            description: None,
+            enabled,
+            provides_catalog: false,
+            provides_meta: false,
+            provides_stream: true,
+            id_prefixes: Vec::new(),
+            types: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn stream_cache_subject_id_scopes_to_enabled_stream_addons() {
+        let subject = "tt1234567";
+        let base = vec![stream_addon("https://a.example/manifest.json", true)];
+        let with_extra = vec![
+            stream_addon("https://a.example/manifest.json", true),
+            stream_addon("https://b.example/manifest.json", true),
+        ];
+        let disabled_extra = vec![
+            stream_addon("https://a.example/manifest.json", true),
+            stream_addon("https://b.example/manifest.json", false),
+        ];
+        let reordered = vec![
+            stream_addon("https://b.example/manifest.json", true),
+            stream_addon("https://a.example/manifest.json", true),
+        ];
+
+        let key_a = stream_cache_subject_id(subject, &base);
+        assert_ne!(key_a, subject);
+        assert_ne!(key_a, stream_cache_subject_id(subject, &with_extra));
+        assert_eq!(key_a, stream_cache_subject_id(subject, &disabled_extra));
+        assert_eq!(
+            stream_cache_subject_id(subject, &with_extra),
+            stream_cache_subject_id(subject, &reordered)
+        );
+        assert_eq!(stream_cache_subject_id(subject, &[]), subject);
+    }
 }

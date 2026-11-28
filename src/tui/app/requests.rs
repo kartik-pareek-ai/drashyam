@@ -1241,9 +1241,17 @@ impl App {
 
                 let mut context = self.request_context();
                 context.provider = self.provider_for_subject(&subject_id);
+                let cache_subject_id = if context.provider == ProviderKind::Addons {
+                    crate::providers::addons::models::stream_cache_subject_id(
+                        &subject_id,
+                        &self.state.installed_addons,
+                    )
+                } else {
+                    subject_id.clone()
+                };
 
                 if !force_refresh {
-                    let id_clone = subject_id.clone();
+                    let id_clone = cache_subject_id.clone();
                     let prov = context.provider;
                     let sender = self.action_sender.clone();
                     let req_id = request_id;
@@ -1323,7 +1331,7 @@ impl App {
                         }
 
                         if !releases.is_empty() {
-                            let id_clone = id.clone();
+                            let id_clone = cache_subject_id.clone();
                             let releases_clone = releases.clone();
                             let provider = context.provider;
                             tokio::task::spawn_blocking(move || {
@@ -1624,11 +1632,19 @@ impl App {
                 if count > 0 {
                     if let Some(subject_id) = &self.state.active_subject_id {
                         let id_clone = subject_id.clone();
+                        let cache_id = if context.provider == ProviderKind::Addons {
+                            crate::providers::addons::models::stream_cache_subject_id(
+                                &id_clone,
+                                &self.state.installed_addons,
+                            )
+                        } else {
+                            id_clone.clone()
+                        };
                         let filtered_clone = filtered.clone();
                         tokio::task::spawn_blocking(move || {
                             crate::cache::set_provider_stream_cache_typed(
                                 context.provider,
-                                &id_clone,
+                                &cache_id,
                                 target_se,
                                 target_ep,
                                 &filtered_clone,

@@ -208,9 +208,16 @@ impl App {
                         } else {
                             self.state.selected_episode
                         };
-                        let id_clone = id.clone();
                         let id_clone_2 = id.clone();
                         let provider = self.provider_for_subject(&id);
+                        let id_clone = if provider == crate::models::ProviderKind::Addons {
+                            crate::providers::addons::models::stream_cache_subject_id(
+                                &id,
+                                &self.state.installed_addons,
+                            )
+                        } else {
+                            id.clone()
+                        };
                         tokio::task::spawn_blocking(move || {
                             crate::cache::invalidate_provider_stream_cache(
                                 provider, &id_clone, se, ep,
