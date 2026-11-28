@@ -4,7 +4,7 @@
 
 **Terminal interface to find, download, and stream movies, TV shows, and live TV using local media players.**
 
-[ English ](README.md)
+[ English ](README.md) • [ বাংলা ](README_BN.md) • [ हिन्दी ](README_HI.md) • [ Español ](README_ES.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/kartikkparik/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartikkparik/drashyam/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat)](#license)
@@ -72,7 +72,19 @@ cargo build --release --locked
 <details>
 <summary><b>Uninstall</b></summary>
 
-Re-run install command (`curl ... | bash` or `irm ... | iex`) and select uninstall.
+Pass the uninstall flag directly (works even when the installer would otherwise offer an update):
+
+macOS & Linux:
+```bash
+curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall
+```
+
+Windows (PowerShell, after downloading `install.ps1`):
+```powershell
+.\install.ps1 -Uninstall
+```
+
+Or re-run the install command (`curl ... | bash` or `irm ... | iex`) and select uninstall from the menu.
 
 Or via package manager:
 ```bash

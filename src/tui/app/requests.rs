@@ -84,9 +84,10 @@ impl App {
                     };
 
                     if query.starts_with('/') {
-                        if clean_title.starts_with(&query)
-                            && !self.state.search_suggestions.contains(&clean_title)
-                        {
+                        let prefix_matches = clean_title.len() >= query.len()
+                            && clean_title.as_bytes()[..query.len()]
+                                .eq_ignore_ascii_case(query.as_bytes());
+                        if prefix_matches && !self.state.search_suggestions.contains(&clean_title) {
                             self.state.search_suggestions.push(clean_title);
                         }
                         continue;

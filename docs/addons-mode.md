@@ -4,8 +4,8 @@ DRASHYAM supports Stremio HTTP addons. You can install standard addon manifest U
 
 ## Quick Start
 
+- **Install an addon**: Open the Addon Manager via `/config` (or click `[Addons]` in the search bar), select `+ Add manifest URL`, paste the addon manifest URL, and press `Enter`.
 - **Switch to Addons**: Press `Ctrl+P` on the home screen until `[Addons]` is selected.
-- **Open Addon Manager**: Type `/config` or click `[Addons]` in the search bar.
 - **Browse Catalogs**: Type `/browse` to view Top Movies, Top Series, and curated lists.
 - **Search**: Type in the search bar to search titles across installed addons.
 

@@ -60,6 +60,7 @@ impl App {
                                 crate::config::save_addons(&addons);
                             })
                             .await;
+                            sender.send(Action::AddonConfigChanged).ok();
                             sender.send(Action::ShowAddonManager).ok();
                         }
                         Err(err) => {
@@ -86,6 +87,7 @@ impl App {
                     self.state.installed_addons[index].enabled =
                         !self.state.installed_addons[index].enabled;
                     self.save_installed_addons();
+                    self.invalidate_addon_stream_caches();
                 }
             }
 
@@ -101,6 +103,7 @@ impl App {
                     }
                     let removed = self.state.installed_addons.remove(index);
                     self.save_installed_addons();
+                    self.invalidate_addon_stream_caches();
                     self.state.notify(
                         NotificationKind::Info,
                         "Addon Removed",
@@ -117,8 +120,23 @@ impl App {
                 self.state.addon_input_buffer.clear();
             }
 
+            Action::AddonConfigChanged => {
+                self.invalidate_addon_stream_caches();
+            }
+
             _ => return None,
         }
         None
+    }
+
+    fn invalidate_addon_stream_caches(&mut self) {
+        self.state.stream_pool.clear();
+        let streams_dir = crate::cache::get_provider_cache_dir(
+            crate::providers::models::ProviderKind::Addons,
+            "streams",
+        );
+        tokio::task::spawn_blocking(move || {
+            let _ = std::fs::remove_dir_all(streams_dir);
+        });
     }
 }

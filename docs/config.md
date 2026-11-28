@@ -31,7 +31,7 @@ Enter `/settings` in the search bar or click `[ ⚙ Settings ]` on the Home scre
 | `dramachi_enabled` | `bool` | `true` | Enable Dramachi streaming provider |
 | `bdix_circleftp_enabled` | `bool` | `false` | Enable CircleFTP (BDIX) provider |
 | `bdix_dhakaflix_enabled` | `bool` | `false` | Enable DhakaFlix (BDIX) provider |
-| `theme` | `string` | `"TokyoNight"` | Active color theme |
+| `active_theme` | `string` | `""` | Active color theme |
 | `mpv_path` | `string?` | `None` | Custom executable path for `mpv` |
 | `vlc_path` | `string?` | `None` | Custom executable path for `VLC` |
 | `iina_path` | `string?` | `None` | Custom executable path for `IINA` (macOS) |

@@ -90,7 +90,7 @@ cargo install drashyam --locked
 সোর্স কোড থেকে কম্পাইল:
 ```bash
 git clone https://github.com/kartikkparik/drashyam.git
-cd DRASHYAM
+cd drashyam
 cargo build --release --locked
 ```
 
@@ -109,7 +109,11 @@ gh attestation verify <archive-file> -R kartikkparik/drashyam
 <details>
 <summary><b>আনইনস্টল (Uninstall)</b></summary>
 
-ইনস্টল কমান্ডটি (`curl ... | bash` অথবা `irm ... | iex`) পুনরায় রান করে `2) Uninstall` নির্বাচন করুন।
+ইনস্টল কমান্ডটি (`curl ... | bash` অথবা `irm ... | iex`) পুনরায় রান করে `2) Uninstall` নির্বাচন করুন, অথবা সরাসরি ফ্ল্যাগ দিন:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall
+```
 
 অথবা প্যাকেজ ম্যানেজারের মাধ্যমে:
 ```bash

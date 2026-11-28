@@ -4,11 +4,11 @@
 
 **Terminal interface to find, download, and stream movies, TV shows, and live TV using local media players.**
 
-[ English ](../README.md) • [ বাংলা ](../README_BN.md) • [ हिन्दी ](../README_HI.md) • [ Español ](../README_ES.md)
+[ English ](https://github.com/kartikkparik/drashyam/blob/main/README.md) • [ বাংলা ](https://github.com/kartikkparik/drashyam/blob/main/README_BN.md) • [ हिन्दी ](https://github.com/kartikkparik/drashyam/blob/main/README_HI.md) • [ Español ](https://github.com/kartikkparik/drashyam/blob/main/README_ES.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/kartikkparik/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartikkparik/drashyam/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/drashyam.svg?logo=rust&style=flat)](https://crates.io/crates/drashyam)
-[![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat)](../README.md#license)
+[![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat)](https://github.com/kartikkparik/drashyam/blob/main/README.md#license)
 [![Telegram](https://img.shields.io/badge/Telegram-Channel-2CA5E0?style=flat&logo=telegram&logoColor=white)](https://t.me/getfromme)
 </div>
 
@@ -30,7 +30,7 @@
 
 - **Media Player:** `mpv`, `VLC`, or `IINA` (macOS) / any external video player (Android).
 - **Posters:** Terminal with Sixel, Kitty, or iTerm2 support (Ghostty, Kitty, WezTerm, iTerm2, foot, Windows Terminal v1.22+).
-- **DASH Downloads:** `yt-dlp` and `ffmpeg` (required only for MovieBox DASH downloads).
+- **DASH Downloads:** `yt-dlp` and `ffmpeg` (required only for DASH downloads).
 ---
 
 ## Documentation Directory Map

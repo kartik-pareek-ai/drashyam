@@ -23,6 +23,7 @@ pub enum Action {
     AddonToggleEnabled(usize),
     AddonRemove(usize),
     AddonInputToggle(bool),
+    AddonConfigChanged,
     Search {
         query: String,
         force_refresh: bool,

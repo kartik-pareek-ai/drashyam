@@ -6,7 +6,7 @@ TV mode streams live television channels from M3U playlists. Playlists can be lo
 
 - Press **`Ctrl+T`** to switch to TV mode (and **`Ctrl+S`** to switch back to Streaming mode).
 - If no playlists are loaded on entry, the playlist manager opens automatically.
-- Type in the search bar to filter channels by name or group; press `Enter` to play.
+- Type in the search bar and press `Enter` to search; select a result and press `Enter` again to play it.
 
 ## Managing Playlists
 
@@ -14,7 +14,7 @@ TV mode streams live television channels from M3U playlists. Playlists can be lo
 2. Select **`+ Add playlist`**, enter the URL or local file path, and press `Enter`.
    - **URL**: `https://example.com/playlist.m3u`
    - **File**: `~/playlists/channels.m3u` (supports `~/` tilde expansion and Windows paths)
-3. Press **`r`** inside the manager to reload all playlist sources.
+3. Press **`r`** inside the manager to reload all playlist sources. Remote playlists may serve a cached copy for up to 24 hours; use `/settings` → **Maintenance** → **Clear Disk Cache** to fetch updates immediately.
 4. Highlight an entry and press **`d`** (or `Delete`) to remove it.
 5. Press **`Esc`** to close the manager.
 
@@ -22,7 +22,7 @@ Playlists are saved to `tv_config.json` in your configuration directory.
 
 ## Channel Parsing & Safeguards
 
-- **Size Limits**: Files and downloads larger than 15 MB are rejected to prevent excessive memory consumption.
+- **Size Limits**: Files and downloads larger than 15 MB are rejected. If a remote response does not report `Content-Length`, the body is buffered in memory before the size check runs.
 - **Deduplication**: Channels sharing identical stream URLs across multiple playlists are deduplicated.
 - **Attributes**: Parses `#EXTINF:` tags for `tvg-id`, `tvg-logo`, `group-title`, and channel name.
 

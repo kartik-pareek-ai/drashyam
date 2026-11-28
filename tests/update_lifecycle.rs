@@ -274,6 +274,7 @@ fn test_environment_detection() {
             | InstallationEnvironment::Homebrew
             | InstallationEnvironment::ReadOnly
             | InstallationEnvironment::WindowsHelper
+            | InstallationEnvironment::Flatpak
     ));
     let writable = is_writable(&current_exe);
     assert!(
@@ -281,6 +282,7 @@ fn test_environment_detection() {
             || env == InstallationEnvironment::ReadOnly
             || env == InstallationEnvironment::Homebrew
             || env == InstallationEnvironment::WindowsHelper
+            || env == InstallationEnvironment::Flatpak
     );
 }
 

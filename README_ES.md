@@ -90,7 +90,7 @@ cargo install drashyam --locked
 Compilar desde el código fuente:
 ```bash
 git clone https://github.com/kartikkparik/drashyam.git
-cd DRASHYAM
+cd drashyam
 cargo build --release --locked
 ```
 
@@ -109,7 +109,11 @@ gh attestation verify <archive-file> -R kartikkparik/drashyam
 <details>
 <summary><b>Desinstalar</b></summary>
 
-Vuelve a ejecutar el comando de instalación (`curl ... | bash` o `irm ... | iex`) y selecciona `2) Uninstall`.
+Vuelve a ejecutar el comando de instalación (`curl ... | bash` o `irm ... | iex`) y selecciona `2) Uninstall`, o pasa el flag directamente:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall
+```
 
 O mediante gestor de paquetes:
 ```bash
