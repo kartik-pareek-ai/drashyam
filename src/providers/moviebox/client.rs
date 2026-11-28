@@ -52,7 +52,7 @@ impl Default for MovieBoxClient {
 
 impl MovieBoxClient {
     pub fn new() -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::net::http_client_builder()
             .timeout(std::time::Duration::from_secs(12))
             .connect_timeout(std::time::Duration::from_secs(3))
             .tcp_keepalive(std::time::Duration::from_secs(30))
@@ -65,21 +65,6 @@ impl MovieBoxClient {
             crate::providers::moviebox::crypto::generate_client_info_and_ua();
         let spoofed_ip = crate::providers::moviebox::crypto::random_spoofed_ip();
 
-        Self {
-            client,
-            session: Arc::new(RwLock::new(None)),
-            init_lock: Arc::new(tokio::sync::Mutex::new(())),
-            active_base_idx: Arc::new(AtomicUsize::new(0)),
-            user_agent,
-            client_info,
-            spoofed_ip,
-        }
-    }
-
-    pub fn new_with_client(client: reqwest::Client) -> Self {
-        let (user_agent, client_info) =
-            crate::providers::moviebox::crypto::generate_client_info_and_ua();
-        let spoofed_ip = crate::providers::moviebox::crypto::random_spoofed_ip();
         Self {
             client,
             session: Arc::new(RwLock::new(None)),
@@ -290,7 +275,7 @@ impl MovieBoxClient {
                     if RETRY_STATUS_CODES.contains(&status) {
                         log::warn!(
                             "moviebox host {idx} returned retryable status {status}: {}",
-                            sanitize_url(&url)
+                            crate::logging::sanitize_url(&url)
                         );
                         self.active_base_idx
                             .store((idx + 1) % HOST_POOL.len(), Ordering::Relaxed);
@@ -313,7 +298,7 @@ impl MovieBoxClient {
                         Err(error) => {
                             log::warn!(
                                 "moviebox host {idx} parse failed: {error} [{}]",
-                                sanitize_url(&url)
+                                crate::logging::sanitize_url(&url)
                             );
                             continue;
                         }
@@ -322,7 +307,7 @@ impl MovieBoxClient {
                 Err(error) => {
                     log::warn!(
                         "moviebox host {idx} request failed: {error} [{}]",
-                        sanitize_url(&url)
+                        crate::logging::sanitize_url(&url)
                     );
                     self.active_base_idx
                         .store((idx + 1) % HOST_POOL.len(), Ordering::Relaxed);
@@ -363,12 +348,62 @@ impl MovieBoxClient {
     }
 }
 
-fn sanitize_url(url: &str) -> String {
-    match url::Url::parse(url) {
-        Ok(mut u) => {
-            u.set_query(None);
-            u.to_string()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn test_client_in_memory_session_reuse() {
+        let client = MovieBoxClient::new();
+        let session = MovieBoxSession::new(
+            "token_123".to_string(),
+            Some("u1".to_string()),
+            Some(u64::MAX),
+        );
+        {
+            let mut write_guard = client.session.write().unwrap();
+            *write_guard = Some(session.clone());
         }
-        Err(_) => url.split('?').next().unwrap_or(url).to_string(),
+
+        let token1 = client.ensure_session().await.expect("ensure session 1");
+        assert_eq!(token1, "token_123");
+
+        let token2 = client.ensure_session().await.expect("ensure session 2");
+        assert_eq!(token2, "token_123");
+    }
+
+    #[tokio::test]
+    async fn test_client_invalidation_clears_session() {
+        let client = MovieBoxClient::new();
+        let session = MovieBoxSession::new("token_abc".to_string(), None, Some(u64::MAX));
+        {
+            let mut write_guard = client.session.write().unwrap();
+            *write_guard = Some(session);
+        }
+
+        assert!(client.session.read().unwrap().is_some());
+        client.invalidate_session();
+        assert!(client.session.read().unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn test_client_concurrent_session_reuse() {
+        let client = MovieBoxClient::new();
+        let session = MovieBoxSession::new("concurrent_token".to_string(), None, Some(u64::MAX));
+        {
+            let mut write_guard = client.session.write().unwrap();
+            *write_guard = Some(session);
+        }
+
+        let mut handles = Vec::new();
+        for _ in 0..10 {
+            let c = client.clone();
+            handles.push(tokio::spawn(async move { c.ensure_session().await }));
+        }
+
+        for h in handles {
+            let res = h.await.expect("task join").expect("token result");
+            assert_eq!(res, "concurrent_token");
+        }
     }
 }
