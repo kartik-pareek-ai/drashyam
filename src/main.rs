@@ -17,7 +17,8 @@ use app::{App, AsyncMsg, Screen};
 use clap::Parser;
 use crate::types::Meta;
 use crossterm::{
-    event::{self, Event, KeyCode, KeyEvent, KeyModifiers},
+    cursor,
+    event::{self, Event, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -72,7 +73,7 @@ async fn main() -> Result<()> {
 
     enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
+    execute!(stdout, EnterAlternateScreen, cursor::Hide)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
@@ -95,7 +96,7 @@ async fn main() -> Result<()> {
     let res = run(&mut terminal, &mut app).await;
 
     disable_raw_mode()?;
-    execute!(io::stdout(), LeaveAlternateScreen)?;
+    execute!(io::stdout(), LeaveAlternateScreen, cursor::Show)?;
     res
 }
 
@@ -443,10 +444,17 @@ async fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut Ap
             break;
         }
         if event::poll(std::time::Duration::from_millis(100))? {
-            if let Event::Key(key) = event::read()? {
-                if key.kind == crossterm::event::KeyEventKind::Press {
-                    handle_key(app, key).await;
+            match event::read()? {
+                Event::Key(key) => {
+                    if key.kind == crossterm::event::KeyEventKind::Press {
+                        handle_key(app, key).await;
+                    }
                 }
+                Event::Mouse(mouse) => {
+                    // Mouse support: convert click coordinates to list selection
+                    handle_mouse(app, mouse).await;
+                }
+                _ => {}
             }
         }
         if app.quit {
@@ -472,6 +480,71 @@ async fn handle_key(app: &mut App, key: KeyEvent) {
             }
         }
         Screen::PlayerSelect => player_keys(app, key).await,
+    }
+}
+
+/// Handle mouse clicks — convert to keyboard equivalents for simplicity.
+async fn handle_mouse(app: &mut App, mouse: MouseEvent) {
+    if mouse.kind != MouseEventKind::Down(crossterm::event::MouseButton::Left) {
+        return;
+    }
+    // For now, mouse clicks on Home screen items trigger selection
+    match app.screen {
+        Screen::Home => {
+            // Approximate: click anywhere on the list area selects item
+            // Real implementation would need layout coordinates
+            // For now, just trigger Enter on current selection
+            handle_key(app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).await;
+        }
+        Screen::Search => {
+            // Click in results area selects item
+            if mouse.row > 3 && mouse.row < 30 {
+                let idx = (mouse.row - 4) as usize;
+                if idx < app.results.len() {
+                    app.selected = idx;
+                }
+            }
+        }
+        Screen::StreamPicker | Screen::LanguagePicker | Screen::QualityPicker | Screen::SubtitlePicker => {
+            // Click on list items selects them
+            if mouse.row > 1 && mouse.row < 30 {
+                let idx = (mouse.row - 2) as usize;
+                match app.screen {
+                    Screen::StreamPicker => {
+                        let lang = app.selected_language.as_deref().unwrap_or("Unknown");
+                        let quality = app.selected_quality.as_deref();
+                        let filtered: Vec<_> = app.streams.iter()
+                            .filter(|s| {
+                                s.inferred_language() == lang
+                                    && quality.map(|q| {
+                                        s.quality.clone().or_else(|| s.guessed_quality()).unwrap_or_else(|| "?".into()) == q
+                                    }).unwrap_or(true)
+                            })
+                            .cloned()
+                            .collect();
+                        if idx < filtered.len() {
+                            app.stream_selected = idx;
+                        }
+                    }
+                    Screen::LanguagePicker => {
+                        if idx < app.available_languages.len() {
+                            app.language_selected = idx;
+                        }
+                    }
+                    Screen::QualityPicker => {
+                        if idx < app.available_qualities.len() {
+                            app.quality_selected = idx;
+                        }
+                    }
+                    Screen::SubtitlePicker
+                        if idx < app.subtitle_tracks.len() => {
+                            app.subtitle_selected = idx;
+                        }
+                    _ => {}
+                }
+            }
+        }
+        _ => {}
     }
 }
 
