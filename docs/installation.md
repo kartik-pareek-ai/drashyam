@@ -99,33 +99,57 @@ gh attestation verify <archive-file> -R kartik-pareek-ai/drashyam
 
 > **Note for archives signed before the repository rename:** If you are verifying an archive released before the GitHub username change (from `kartikkparik` to `kartik-pareek-ai`), use the following procedure:
 >
-> 1. Retrieve the current repository ID: `gh api repos/kartik-pareek-ai/drashyam --jq .id`
-> 2. Retrieve the certificate's source repository ID from the attestation
-> 3. Verify both IDs match the archive's certificate claims
+> 1. Verify the archive with its attestation bundle using the old repository identity:
+>    ```bash
+>    gh attestation verify <archive-file> -R kartikkparik/drashyam
+>    ```
+> 2. Retrieve the current repository ID: `gh api repos/kartik-pareek-ai/drashyam --jq .id`
+> 3. Retrieve the certificate's source repository ID from the verified attestation result
+> 4. Verify both IDs match the archive's certificate claims
 >
-> Archives signed under the old owner name will not pass the standard verification command. This is expected behavior for pre-rename releases.
+> Archives signed under the old owner name will not pass the standard verification command. This is expected behavior for pre-rename releases. Always verify the attestation first before comparing repository IDs.
 
 ---
 
 ## Homebrew Tap Migration
 
-If you installed DRASHYAM via Homebrew before the repository rename, you may need to update your tap:
+If you installed DRASHYAM via Homebrew before the repository rename, follow these steps to migrate to the new tap:
 
 ```bash
-# Remove old tap
+# 1. Uninstall the existing formula first
+brew uninstall drashyam
+
+# 2. Remove old tap
 brew untap kartikkparik/drashyam
 
-# Add new tap
+# 3. Add new tap
 brew tap kartik-pareek-ai/drashyam https://github.com/kartik-pareek-ai/drashyam
 
-# Trust the new tap if prompted
+# 4. Trust the new tap if prompted
 brew trust kartik-pareek-ai/drashyam
 
-# Reinstall if needed
-brew reinstall drashyam
+# 5. Reinstall from the new tap using fully qualified name
+brew install kartik-pareek-ai/drashyam/drashyam
 ```
 
-Existing installations will continue to work but may not receive automatic updates from the new repository until you migrate the tap.
+Do not use `--force` during this migration. Existing installations will continue to work but may not receive automatic updates from the new repository until you complete this migration.
+
+## Scoop Bucket Migration
+
+If you installed DRASHYAM via Scoop before the repository rename, update your bucket configuration:
+
+```powershell
+# Remove old bucket
+scoop bucket rm moviebox
+
+# Add new bucket pointing to the new repository
+scoop bucket add moviebox https://github.com/kartik-pareek-ai/drashyam
+
+# Update the package
+scoop update drashyam
+```
+
+Existing Scoop installations may fail to fetch updates if their bucket still points to the old repository URL and the redirect is unavailable.
 ---
 
 ## Uninstallation
