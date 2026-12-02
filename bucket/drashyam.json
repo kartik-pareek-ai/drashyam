@@ -1,18 +1,18 @@
 {
   "version": "0.1.30",
   "description": "Terminal interface to find, download, and stream movies, TV shows, and live TV",
-  "homepage": "https://github.com/kartikkparik/DRASHYAM",
+  "homepage": "https://github.com/kartik-pareek-ai/DRASHYAM",
   "license": "MIT|Apache-2.0",
   "suggest": {
     "mpv": "extras/mpv"
   },
   "architecture": {
     "64bit": {
-      "url": "https://github.com/kartikkparik/drashyam/releases/download/v0.1.30/DRASHYAM_Windows_x64.zip",
+      "url": "https://github.com/kartik-pareek-ai/drashyam/releases/download/v0.1.30/DRASHYAM_Windows_x64.zip",
       "hash": "79aeeaa788480e099b473dea653d875f95e3b5f1cfdddaf6df0f7e04cb109a18"
     },
     "arm64": {
-      "url": "https://github.com/kartikkparik/drashyam/releases/download/v0.1.30/DRASHYAM_Windows_arm64.zip",
+      "url": "https://github.com/kartik-pareek-ai/drashyam/releases/download/v0.1.30/DRASHYAM_Windows_arm64.zip",
       "hash": "3c595ae53ff1dba60a8cb66a34ce4fe379a450535e32f9f31804ebafd27c8ee9"
     }
   },
@@ -21,10 +21,10 @@
   "autoupdate": {
     "architecture": {
       "64bit": {
-        "url": "https://github.com/kartikkparik/DRASHYAM/releases/download/v$version/DRASHYAM_Windows_x64.zip"
+        "url": "https://github.com/kartik-pareek-ai/DRASHYAM/releases/download/v$version/DRASHYAM_Windows_x64.zip"
       },
       "arm64": {
-        "url": "https://github.com/kartikkparik/DRASHYAM/releases/download/v$version/DRASHYAM_Windows_arm64.zip"
+        "url": "https://github.com/kartik-pareek-ai/DRASHYAM/releases/download/v$version/DRASHYAM_Windows_arm64.zip"
       }
     },
     "hash": {

@@ -6,7 +6,7 @@
 
 [ English ](README.md) • [ বাংলা ](README_BN.md) • [ हिन्दी ](README_HI.md) • [ Español ](README_ES.md)
 
-[![CI](https://img.shields.io/github/actions/workflow/status/kartikkparik/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartikkparik/drashyam/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/kartik-pareek-ai/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartik-pareek-ai/drashyam/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/drashyam.svg?logo=rust&style=flat)](https://crates.io/crates/drashyam)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat)](#license)
 [![Telegram](https://img.shields.io/badge/Telegram-Channel-2CA5E0?style=flat&logo=telegram&logoColor=white)](https://t.me/getfromme)
@@ -42,28 +42,28 @@
 
 यदि आपके पास macOS पर [Homebrew](https://brew.sh/) है:
 ```bash
-brew tap kartikkparik/drashyam https://github.com/kartikkparik/drashyam
+brew tap kartik-pareek-ai/drashyam https://github.com/kartik-pareek-ai/drashyam
 brew install drashyam
 ```
 
-> **नोट:** पहली बार इंस्टॉल करते समय यदि Homebrew वेरिफिकेशन मांगे, तो `brew trust kartikkparik/drashyam` चलाएं।
+> **नोट:** पहली बार इंस्टॉल करते समय यदि Homebrew वेरिफिकेशन मांगे, तो `brew trust kartik-pareek-ai/drashyam` चलाएं।
 
 टर्मिनल से सीधे इंस्टॉल (macOS और Linux, किसी पैकेज मैनेजर की आवश्यकता नहीं):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 ```
 
 ### Windows
 
 यदि आपके पास [Scoop](https://scoop.sh/) है (अनुशंसित):
 ```powershell
-scoop bucket add moviebox https://github.com/kartikkparik/drashyam
+scoop bucket add moviebox https://github.com/kartik-pareek-ai/drashyam
 scoop install drashyam
 ```
 
 PowerShell स्क्रिप्ट से सीधे इंस्टॉल (किसी पैकेज मैनेजर की आवश्यकता नहीं):
 ```powershell
-irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.ps1 | iex
 ```
 
 > **SmartScreen प्रॉम्ट:** यदि Windows *"Windows protected your PC"* दिखाता है, तो **More info** → **Run anyway** पर क्लिक करें।
@@ -73,7 +73,7 @@ irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | i
 Termux खोलें और चलाएं:
 ```bash
 pkg update && pkg install -y curl tar termux-tools termux-am
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 termux-setup-storage
 ```
 > [!IMPORTANT]
@@ -89,7 +89,7 @@ cargo install drashyam --locked
 
 सोर्स कोड से:
 ```bash
-git clone https://github.com/kartikkparik/drashyam.git
+git clone https://github.com/kartik-pareek-ai/drashyam.git
 cd drashyam
 cargo build --release --locked
 ```
@@ -101,8 +101,10 @@ cargo build --release --locked
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify <archive-file> -R kartikkparik/drashyam
+gh attestation verify <archive-file> -R kartik-pareek-ai/drashyam
 ```
+
+> **नोट:** रिपॉजिटरी नाम बदलने से पहले हस्ताक्षरित आर्काइव के लिए, `docs/installation.md` में दस्तावेजीकृत पूर्व-नाम परिवर्तन सत्यापन प्रक्रिया का उपयोग करें। रिपॉजिटरी ID की तुलना करने से पहले हमेशा अटेस्टेशन को पहले सत्यापित करें।
 
 </details>
 
@@ -112,7 +114,7 @@ gh attestation verify <archive-file> -R kartikkparik/drashyam
 इंस्टॉल कमांड फिर से चलाने पर `2) Uninstall` मेनू आता है (यह केवल तब दिखता है जब इंस्टॉल किया गया संस्करण रिलीज़ से मेल खाता है); हर स्थिति में नीचे दिया गया फ्लैग इस्तेमाल करें:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash -s -- --uninstall
 ```
 
 या पैकेज मैनेजर से:
@@ -135,7 +137,7 @@ drashyam
 
 ## डॉक्यूमेंटेशन
 
-विस्तृत गाइड और आर्किटेक्चर संदर्भ [**kartikkparik.github.io/DRASHYAM**](https://kartikkparik.github.io/DRASHYAM/) पर या [`docs/`](docs/) डायरेक्टरी में उपलब्ध हैं:
+विस्तृत गाइड और आर्किटेक्चर संदर्भ [**kartik-pareek-ai.github.io/drashyam**](https://kartik-pareek-ai.github.io/drashyam/) पर या [`docs/`](docs/) डायरेक्टरी में उपलब्ध हैं:
 
 | गाइड | विवरण |
 | :--- | :--- |
@@ -151,7 +153,7 @@ drashyam
 
 प्रोजेक्ट में योगदान का स्वागत है। पुल रिक्वेस्ट सबमिट करने से पहले [CONTRIBUTING.md](CONTRIBUTING.md) की समीक्षा करें।
 
-बग रिपोर्ट करने या नए फीचर का अनुरोध करने के लिए [GitHub Issues](https://github.com/kartikkparik/drashyam/issues) का उपयोग करें।
+बग रिपोर्ट करने या नए फीचर का अनुरोध करने के लिए [GitHub Issues](https://github.com/kartik-pareek-ai/drashyam/issues) का उपयोग करें।
 
 ## गोपनीयता (Privacy)
 
