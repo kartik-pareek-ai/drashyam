@@ -137,7 +137,7 @@ drashyam
 
 ## Documentación
 
-Las guías completas y referencias de arquitectura están disponibles en [**kartik-pareek-ai.github.io/DRASHYAM**](https://kartik-pareek-ai.github.io/DRASHYAM/) o en el directorio [`docs/`](docs/):
+Las guías completas y referencias de arquitectura están disponibles en [**kartik-pareek-ai.github.io/drashyam**](https://kartik-pareek-ai.github.io/drashyam/) o en el directorio [`docs/`](docs/):
 
 | Guía | Descripción |
 | :--- | :--- |

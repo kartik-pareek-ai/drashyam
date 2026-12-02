@@ -137,7 +137,7 @@ drashyam
 
 ## डॉक्यूमेंटेशन
 
-विस्तृत गाइड और आर्किटेक्चर संदर्भ [**kartik-pareek-ai.github.io/DRASHYAM**](https://kartik-pareek-ai.github.io/DRASHYAM/) पर या [`docs/`](docs/) डायरेक्टरी में उपलब्ध हैं:
+विस्तृत गाइड और आर्किटेक्चर संदर्भ [**kartik-pareek-ai.github.io/drashyam**](https://kartik-pareek-ai.github.io/drashyam/) पर या [`docs/`](docs/) डायरेक्टरी में उपलब्ध हैं:
 
 | गाइड | विवरण |
 | :--- | :--- |
