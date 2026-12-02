@@ -1,6 +1,6 @@
 use super::artifact::{Release, ReleaseAsset};
 
-pub const OWNER: &str = "kartikkparik";
+pub const OWNER: &str = "kartik-pareek-ai";
 pub const REPOSITORY: &str = "drashyam";
 
 pub fn release_tag_url(tag: &str) -> String {

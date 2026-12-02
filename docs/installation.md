@@ -11,19 +11,19 @@ DRASHYAM is available across macOS, Linux, Windows, and Android (Termux).
 If you have [Homebrew](https://brew.sh/):
 
 ```bash
-brew tap kartikkparik/drashyam https://github.com/kartikkparik/drashyam
+brew tap kartik-pareek-ai/drashyam https://github.com/kartik-pareek-ai/drashyam
 brew install drashyam
 ```
 
 > [!NOTE]
-> If Homebrew prompts for tap verification on initial install, run `brew trust kartikkparik/drashyam`.
+> If Homebrew prompts for tap verification on initial install, run `brew trust kartik-pareek-ai/drashyam`.
 
 ### Direct Terminal Script
 
 No package manager required. Open Terminal and run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 ```
 
 ---
@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.
 If you have [Scoop](https://scoop.sh/):
 
 ```powershell
-scoop bucket add moviebox https://github.com/kartikkparik/drashyam
+scoop bucket add moviebox https://github.com/kartik-pareek-ai/drashyam
 scoop install drashyam
 ```
 
@@ -44,7 +44,7 @@ scoop install drashyam
 No package manager required. Open **PowerShell** and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.ps1 | iex
 ```
 
 > **SmartScreen prompt:** If Windows displays *"Windows protected your PC"*, click **More info** → **Run anyway**.
@@ -56,7 +56,7 @@ Open Termux and run:
 
 ```bash
 pkg update && pkg install -y curl tar termux-tools termux-am
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 termux-setup-storage
 ```
 
@@ -79,7 +79,7 @@ cargo install drashyam --locked
 Clone the repository and build the release binary:
 
 ```bash
-git clone https://github.com/kartikkparik/drashyam.git
+git clone https://github.com/kartik-pareek-ai/drashyam.git
 cd DRASHYAM
 cargo build --release --locked
 ```
@@ -94,7 +94,7 @@ All release assets include cryptographically signed SHA-256 checksums and GitHub
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify <archive-file> -R kartikkparik/drashyam
+gh attestation verify <archive-file> -R kartik-pareek-ai/drashyam
 ```
 ---
 

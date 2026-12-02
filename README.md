@@ -6,7 +6,7 @@
 
 [ English ](README.md) • [ বাংলা ](README_BN.md) • [ हिन्दी ](README_HI.md) • [ Español ](README_ES.md)
 
-[![CI](https://img.shields.io/github/actions/workflow/status/kartikkparik/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartikkparik/drashyam/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/kartik-pareek-ai/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartik-pareek-ai/drashyam/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat)](#license)
 </div>
 
@@ -34,14 +34,14 @@
 
 Direct install via Terminal (no package manager needed):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 ```
 
 ### Windows
 
 Direct install via PowerShell (no package manager needed):
 ```powershell
-irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.ps1 | iex
 ```
 
 > **SmartScreen prompt:** If Windows displays *"Windows protected your PC"*, click **More info** → **Run anyway**.
@@ -49,7 +49,7 @@ irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | i
 ### Android (Termux)
 ```bash
 pkg update && pkg install -y curl tar termux-tools termux-am
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 termux-setup-storage
 ```
 
@@ -62,7 +62,7 @@ cargo install drashyam --locked
 
 From source:
 ```bash
-git clone https://github.com/kartikkparik/drashyam.git
+git clone https://github.com/kartik-pareek-ai/drashyam.git
 cd drashyam
 cargo build --release --locked
 ```
@@ -76,7 +76,7 @@ Pass the uninstall flag directly (works even when the installer would otherwise 
 
 macOS & Linux:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash -s -- --uninstall
 ```
 
 Windows (PowerShell, after downloading `install.ps1`):
@@ -118,7 +118,7 @@ Full documentation in [`docs/`](docs/):
 
 ## Contributing
 
-Review [CONTRIBUTING.md](CONTRIBUTING.md) before submitting pull requests. Report bugs via [GitHub Issues](https://github.com/kartikkparik/drashyam/issues).
+Review [CONTRIBUTING.md](CONTRIBUTING.md) before submitting pull requests. Report bugs via [GitHub Issues](https://github.com/kartik-pareek-ai/drashyam/issues).
 
 ## Privacy
 

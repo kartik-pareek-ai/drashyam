@@ -603,7 +603,7 @@ impl App {
                             );
                         }
                         4 => {
-                            const REPO_URL: &str = "https://github.com/kartikkparik/drashyam";
+                            const REPO_URL: &str = "https://github.com/kartik-pareek-ai/drashyam";
                             match crate::net::open_external_url(REPO_URL) {
                                 Ok(()) => {
                                     self.state.notify(

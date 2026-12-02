@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_NAME="DRASHYAM"
 BIN_NAME="drashyam"
-REPO="kartikkparik/drashyam"
+REPO="kartik-pareek-ai/drashyam"
 DEFAULT_INSTALL_DIR="$HOME/.local/bin"
 
 VERSION=""
@@ -60,7 +60,7 @@ while [ $# -gt 0 ]; do
 DRASHYAM Installer
 
 USAGE:
-    curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- [OPTIONS]
+    curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash -s -- [OPTIONS]
     ./install.sh [OPTIONS]
 
 OPTIONS:

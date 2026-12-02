@@ -6,7 +6,7 @@
 
 [ English ](README.md) • [ বাংলা ](README_BN.md) • [ हिन्दी ](README_HI.md) • [ Español ](README_ES.md)
 
-[![CI](https://img.shields.io/github/actions/workflow/status/kartikkparik/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartikkparik/drashyam/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/kartik-pareek-ai/drashyam/ci.yml?branch=main&label=CI&logo=github&style=flat)](https://github.com/kartik-pareek-ai/drashyam/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/drashyam.svg?logo=rust&style=flat)](https://crates.io/crates/drashyam)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat)](#licencia)
 [![Telegram](https://img.shields.io/badge/Telegram-Channel-2CA5E0?style=flat&logo=telegram&logoColor=white)](https://t.me/getfromme)
@@ -42,28 +42,28 @@
 
 Si tienes [Homebrew](https://brew.sh/) en macOS:
 ```bash
-brew tap kartikkparik/drashyam https://github.com/kartikkparik/drashyam
+brew tap kartik-pareek-ai/drashyam https://github.com/kartik-pareek-ai/drashyam
 brew install drashyam
 ```
 
-> **Nota:** Si Homebrew solicita verificación de tap en la instalación inicial, ejecuta `brew trust kartikkparik/drashyam`.
+> **Nota:** Si Homebrew solicita verificación de tap en la instalación inicial, ejecuta `brew trust kartik-pareek-ai/drashyam`.
 
 Instalación directa mediante Terminal (macOS y Linux, sin necesidad de gestor de paquetes):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 ```
 
 ### Windows
 
 Si tienes [Scoop](https://scoop.sh/) (recomendado):
 ```powershell
-scoop bucket add moviebox https://github.com/kartikkparik/drashyam
+scoop bucket add moviebox https://github.com/kartik-pareek-ai/drashyam
 scoop install drashyam
 ```
 
 Instalación directa mediante PowerShell (sin necesidad de gestor de paquetes):
 ```powershell
-irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.ps1 | iex
 ```
 
 > **Aviso de SmartScreen:** Si Windows muestra *"Windows protegió su PC"*, haz clic en **Más información** → **Ejecutar de todas formas**.
@@ -73,7 +73,7 @@ irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | i
 Abre Termux y ejecuta:
 ```bash
 pkg update && pkg install -y curl tar termux-tools termux-am
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash
 termux-setup-storage
 ```
 > [!IMPORTANT]
@@ -89,7 +89,7 @@ cargo install drashyam --locked
 
 Compilar desde el código fuente:
 ```bash
-git clone https://github.com/kartikkparik/drashyam.git
+git clone https://github.com/kartik-pareek-ai/drashyam.git
 cd drashyam
 cargo build --release --locked
 ```
@@ -101,7 +101,7 @@ cargo build --release --locked
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify <archive-file> -R kartikkparik/drashyam
+gh attestation verify <archive-file> -R kartik-pareek-ai/drashyam
 ```
 
 </details>
@@ -112,7 +112,7 @@ gh attestation verify <archive-file> -R kartikkparik/drashyam
 Al reejecutar el comando de instalación aparece la opción `2) Uninstall` (solo cuando la versión instalada coincide con la release); en todos los casos usa el siguiente flag:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash -s -- --uninstall
 ```
 
 O mediante gestor de paquetes:
@@ -135,7 +135,7 @@ drashyam
 
 ## Documentación
 
-Las guías completas y referencias de arquitectura están disponibles en [**kartikkparik.github.io/DRASHYAM**](https://kartikkparik.github.io/DRASHYAM/) o en el directorio [`docs/`](docs/):
+Las guías completas y referencias de arquitectura están disponibles en [**kartik-pareek-ai.github.io/DRASHYAM**](https://kartik-pareek-ai.github.io/DRASHYAM/) o en el directorio [`docs/`](docs/):
 
 | Guía | Descripción |
 | :--- | :--- |
@@ -151,7 +151,7 @@ Las guías completas y referencias de arquitectura están disponibles en [**kart
 
 Cualquier contribución es bienvenida. Revisa [CONTRIBUTING.md](CONTRIBUTING.md) antes de enviar pull requests.
 
-Reporta errores o sugiere nuevas funciones a través de [GitHub Issues](https://github.com/kartikkparik/drashyam/issues).
+Reporta errores o sugiere nuevas funciones a través de [GitHub Issues](https://github.com/kartik-pareek-ai/drashyam/issues).
 
 ## Privacidad
 

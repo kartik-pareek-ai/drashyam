@@ -14,7 +14,7 @@ git clone https://github.com/<your-username>/DRASHYAM.git
 cd DRASHYAM
 
 # Add the upstream remote to keep in sync
-git remote add upstream https://github.com/kartikkparik/drashyam.git
+git remote add upstream https://github.com/kartik-pareek-ai/drashyam.git
 
 # IMPORTANT: Enable our pre-commit hooks to ensure your code formatting and lints pass
 git config core.hooksPath .githooks

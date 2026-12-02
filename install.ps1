@@ -20,7 +20,7 @@ Set-StrictMode -Version Latest
 
 $AppName = "DRASHYAM"
 $BinName = "drashyam.exe"
-$Repo = "kartikkparik/drashyam"
+$Repo = "kartik-pareek-ai/drashyam"
 $DefaultInstallDir = Join-Path $env:LOCALAPPDATA "Programs\DRASHYAM\bin"
 
 if ($Help) {
@@ -28,7 +28,7 @@ if ($Help) {
 DRASHYAM Installer (Windows PowerShell)
 
 USAGE:
-    irm https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.ps1 | iex
+    irm https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.ps1 | iex
     .\install.ps1 [OPTIONS]
 
 OPTIONS:

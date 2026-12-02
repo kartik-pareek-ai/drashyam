@@ -32,7 +32,7 @@ impl InstallationEnvironment {
                 Some("This installation is managed by Scoop. Run: scoop update drashyam")
             }
             Self::Termux => Some(
-                "Android / Termux update: run 'curl -fsSL https://raw.githubusercontent.com/kartikkparik/drashyam/main/install.sh | bash'",
+                "Android / Termux update: run 'curl -fsSL https://raw.githubusercontent.com/kartik-pareek-ai/drashyam/main/install.sh | bash'",
             ),
             Self::Flatpak => Some("Running inside Flatpak. Update via: flatpak update"),
             Self::Snap => Some("Running inside Snap. Update via: sudo snap refresh drashyam"),

@@ -7,8 +7,8 @@ src = "docs"
 [output.html]
 default-theme = "navy"
 preferred-dark-theme = "navy"
-git-repository-url = "https://github.com/kartikkparik/drashyam"
-edit-url-template = "https://github.com/kartikkparik/drashyam/edit/main/{path}"
+git-repository-url = "https://github.com/kartik-pareek-ai/drashyam"
+edit-url-template = "https://github.com/kartik-pareek-ai/drashyam/edit/main/{path}"
 site-url = "/DRASHYAM/"
 additional-css = ["docs/custom.css"]
 
