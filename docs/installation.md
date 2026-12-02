@@ -96,6 +96,36 @@ All release assets include cryptographically signed SHA-256 checksums and GitHub
 sha256sum -c SHA256SUMS --ignore-missing
 gh attestation verify <archive-file> -R kartik-pareek-ai/drashyam
 ```
+
+> **Note for archives signed before the repository rename:** If you are verifying an archive released before the GitHub username change (from `kartikkparik` to `kartik-pareek-ai`), use the following procedure:
+>
+> 1. Retrieve the current repository ID: `gh api repos/kartik-pareek-ai/drashyam --jq .id`
+> 2. Retrieve the certificate's source repository ID from the attestation
+> 3. Verify both IDs match the archive's certificate claims
+>
+> Archives signed under the old owner name will not pass the standard verification command. This is expected behavior for pre-rename releases.
+
+---
+
+## Homebrew Tap Migration
+
+If you installed DRASHYAM via Homebrew before the repository rename, you may need to update your tap:
+
+```bash
+# Remove old tap
+brew untap kartikkparik/drashyam
+
+# Add new tap
+brew tap kartik-pareek-ai/drashyam https://github.com/kartik-pareek-ai/drashyam
+
+# Trust the new tap if prompted
+brew trust kartik-pareek-ai/drashyam
+
+# Reinstall if needed
+brew reinstall drashyam
+```
+
+Existing installations will continue to work but may not receive automatic updates from the new repository until you migrate the tap.
 ---
 
 ## Uninstallation

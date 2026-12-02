@@ -104,6 +104,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 gh attestation verify <archive-file> -R kartik-pareek-ai/drashyam
 ```
 
+> **Nota:** Para archivos firmados antes del cambio de nombre del repositorio, usa el procedimiento de verificación pre-cambio documentado en `docs/installation.md`.
+
 </details>
 
 <details>
