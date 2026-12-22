@@ -250,7 +250,7 @@ impl App {
         }
         tokio::task::spawn_blocking(|| {
             let options = ratatui_image::picker::cap_parser::QueryStdioOptions {
-                timeout: Duration::from_millis(400),
+                timeout_ms: 400,
                 terminal_background_color_osc: true,
                 ..Default::default()
             };
